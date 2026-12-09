@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quest Board (working name) — Demo</title>
+  <meta name="description" content="Clickable demo of a guild-themed quest board connecting content creators and businesses. All data is fictional.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Demo notice: shown on every page -->
+  <div class="demo-banner">
+    Demo only. All businesses, creators, quests and numbers are fictional. No real accounts or money.
+  </div>
+
+  <header class="topbar">
+    <a href="#/" class="brand">
+      <span class="brand-mark">⚔</span>
+      <span>Quest Board <small>working name</small></span>
+    </a>
+    <nav class="nav">
+      <a href="#/board">Quest Board</a>
+      <a href="#/post">Post a Quest</a>
+      <a href="#/roster">Roster</a>
+      <a href="#/plans">Plans</a>
+      <a href="#/guide">Guide</a>
+    </nav>
+    <!-- Lets a viewer see the app as a sample creator or business -->
+    <div class="viewas">
+      <label for="viewas">Viewing as</label>
+      <select id="viewas"></select>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="footer">
+    <p>Clickable prototype for feedback. Napa · Sonoma · Solano pilot concept.</p>
+    <p>Any resemblance of a fictional name to a real business or person is coincidental.</p>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
