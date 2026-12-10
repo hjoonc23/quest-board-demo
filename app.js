@@ -1,16 +1,16 @@
 /* ============================================================
-   Guildpost demo v0.02 — app logic
+   Guildpost demo v0.03 — app logic
    Plain JavaScript, no frameworks. Pages are switched by the part
    of the address after "#", e.g. index.html#/board
    ============================================================ */
 
 /* ============================================================
    1. STORAGE + CONSENT
-   "necessary" keeps the consent choice and accessibility settings.
-   "all" also keeps demo activity. "none" keeps nothing.
-   Everything also lives in memory, so the demo works either way.
+   "necessary": consent choice + accessibility settings.
+   "all": also demo activity. "none": nothing is stored.
    ============================================================ */
 const NECESSARY_KEYS = ["a11y"];
+const DATA_VERSION = "v3";
 let consent = (() => { try { return localStorage.getItem("qb_consent"); } catch (e) { return null; } })();
 const mem = {};
 const allowed = k => consent === "all" || (consent === "necessary" && NECESSARY_KEYS.includes(k));
@@ -36,12 +36,20 @@ function setConsent(choice) {
     }
   } catch (e) {}
 }
+// Older demo data has a different shape: start fresh for v0.03.
+try { if (consent === "all" && localStorage.getItem("qb_dataversion") !== DATA_VERSION) {
+  ["viewas", "quests", "trackers", "creatorState", "posted"].forEach(k => localStorage.removeItem("qb_" + k));
+  localStorage.setItem("qb_dataversion", DATA_VERSION);
+} } catch (e) {}
 
+const clone = o => JSON.parse(JSON.stringify(o));
 let viewAs = store.init("viewas", { type: "business", id: "b1" });
-const postedQuests = store.init("posted", []);
+const quests = store.init("quests", clone(QUESTS));
 const trackers = store.init("trackers", {});
 const creatorState = store.init("creatorState", {});
 let a11y = store.init("a11y", { ts: 1, hc: false, ul: false, sp: false, rm: false });
+const saveQuests = () => store.set("quests", quests);
+const saveTrackers = () => store.set("trackers", trackers);
 
 /* ============================================================
    2. HELPERS
@@ -51,34 +59,34 @@ const $$ = sel => Array.from(document.querySelectorAll(sel));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n);
 const money = n => "$" + Number(n || 0).toLocaleString();
-const allQuests = () => QUESTS.concat(postedQuests);
-const findQuest = id => allQuests().find(q => q.id === id);
+const findQuest = id => quests.find(q => q.id === id);
 const findBiz = id => BUSINESSES.find(b => b.id === id);
-const findCreator = id => FEATURED_CREATORS.find(c => c.id === id);
-const rankOf = xp => { let r = "F"; RANKS.forEach(k => { if (xp >= RANK_XP[k]) r = k; }); return r; };
-const rankIdx = r => RANKS.indexOf(r);
 const catLabel = c => CATEGORIES[c] || c;
 const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
 const isBiz = () => viewAs.type === "business";
-const bizOf = q => findBiz(q.businessId) || { id: "", name: q.businessName || "Your business", city: "", verified: [] };
-
-/* Shield-shaped rank badge; the letter always shows. */
-const rankBadge = (r, size = "") =>
-  `<span class="rank ${size}" style="--rc:${RANK_COLORS[r]}" title="${r}-Rank ${RANK_TITLES[r]}" aria-label="${r}-Rank ${RANK_TITLES[r]}">${r}</span>`;
-
-/* Small "fantasy word" tag beside a plain term (money and contract screens). */
+const bizOf = q => findBiz(q.businessId) || { id: "", name: "Your business", city: "", verified: [] };
+const ownsQuest = q => isBiz() && q.businessId === viewAs.id;
+const tierIdx = t => TIERS.indexOf(t);
+const rankById = id => RANKS.find(r => r.id === id);
+const rankIdx = id => RANKS.findIndex(r => r.id === id);
+const fmtDate = d => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const fmtDateTime = d => new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const deadlineText = q => q.deadline.type === "date" ? `By ${fmtDate(q.deadline.date + "T12:00")}` : `Within ${q.deadline.days} days of signing`;
+const liveText = q => q.ongoing ? "Ongoing (until both sides agree otherwise)" : `At least ${LIVE_OPTIONS[q.liveDays] || q.liveDays + " days"}`;
 const aka = w => `<span class="aka">${w}</span>`;
+const tierBadge = (t, size = "") => `<span class="tier ${size}" style="--tc:${TIER_COLORS[t]}" title="Tier ${t} quest" aria-label="Tier ${t}">${t}</span>`;
+const info = key => `<span class="info-wrap"><button type="button" class="info-btn" data-info aria-expanded="false" aria-label="What does this mean?">i</button><span class="info-pop" role="note" hidden>${esc(INFO[key])}</span></span>`;
 
 function toast(msg) {
   const t = $("#toast");
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => t.classList.remove("show"), 2600);
+  toast.t = setTimeout(() => t.classList.remove("show"), 2800);
 }
 
 /* ============================================================
-   3. BRAND: wax-seal mark (from Brand identity, round 1)
+   3. BRAND: wax-seal mark and rank badges
    ============================================================ */
 function sealSVG(size = 40, simple = false) {
   const w = "#5B1A36", g = "#C99A2E";
@@ -96,122 +104,289 @@ function sealSVG(size = 40, simple = false) {
     <rect x="94" y="134" width="12" height="12" transform="rotate(45 100 140)" fill="${g}"/></svg>`;
 }
 
+/* Rank badges: themed shields (placeholder art; redesign later). */
+const RANK_STYLE = {
+  recruit: { fill: "#8b6a46", rim: "#5e452c" },
+  novice: { fill: "#a8693c", rim: "#6e4122" },
+  journeyman: { fill: "#8796a3", rim: "#56626d" },
+  captain: { fill: "#C99A2E", rim: "#8A6516" },
+  elite: { fill: "#5B1A36", rim: "#C99A2E" }
+};
+function rankEmblem(id, size = 48) {
+  const s = RANK_STYLE[id], name = rankById(id).name;
+  const emblem = {
+    recruit: `<path d="M34 46 L50 58 L66 46" fill="none" stroke="#f6ead7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
+    novice: `<path d="M64 26 C46 30 38 48 36 70 L40 70 C44 54 52 42 64 26Z" fill="#f6ead7"/><path d="M36 70 L33 78" stroke="#f6ead7" stroke-width="3" stroke-linecap="round"/>`,
+    journeyman: `<rect x="34" y="34" width="32" height="30" rx="3" fill="#f6ead7"/><circle cx="34" cy="38" r="5" fill="#e3d4bd"/><circle cx="66" cy="60" r="5" fill="#e3d4bd"/><path d="M40 44 H60 M40 50 H60 M40 56 H54" stroke="#8796a3" stroke-width="2.5"/>`,
+    captain: `<path d="M38 26 V76" stroke="#5B1A36" stroke-width="4" stroke-linecap="round"/><path d="M40 28 H66 L60 38 L66 48 H40Z" fill="#5B1A36"/><circle cx="50" cy="38" r="3.5" fill="#C99A2E"/>`,
+    elite: `<path d="M30 62 C28 48 34 36 44 30 M70 62 C72 48 66 36 56 30" fill="none" stroke="#C99A2E" stroke-width="3.5" stroke-linecap="round"/>${[0,1,2].map(i => `<ellipse cx="${32 + i * 1}" cy="${54 - i * 9}" rx="3" ry="6" transform="rotate(-30 ${32 + i} ${54 - i * 9})" fill="#C99A2E"/><ellipse cx="${68 - i}" cy="${54 - i * 9}" rx="3" ry="6" transform="rotate(30 ${68 - i} ${54 - i * 9})" fill="#C99A2E"/>`).join("")}<path d="M50 34 L54 44 L65 44 L56 51 L59 62 L50 55 L41 62 L44 51 L35 44 L46 44Z" fill="#C99A2E"/>`
+  }[id];
+  return `<svg class="rank-emblem" width="${size}" height="${size * 1.1}" viewBox="0 0 100 110" role="img" aria-label="${name} rank badge">
+    <path d="M50 4 L92 18 V56 C92 82 72 98 50 106 C28 98 8 82 8 56 V18 Z" fill="${s.fill}" stroke="${s.rim}" stroke-width="5"/>
+    <path d="M50 4 L92 18 V56 C92 82 72 98 50 106 Z" fill="#000" opacity=".1"/>
+    ${emblem}</svg>`;
+}
+
 /* ============================================================
-   4. CREATORS: state, avatar, eligibility
+   4. CREATORS: rank, progress, access rules, eligibility
    ============================================================ */
 function creator(id) {
-  const base = findCreator(id);
+  const base = FEATURED_CREATORS.find(c => c.id === id);
   if (!base) return null;
   const s = creatorState[id] || {};
-  return Object.assign({}, base, {
-    coins: s.coins ?? base.coins,
-    xp: s.xp ?? base.xp,
-    questsDone: s.questsDone ?? base.questsDone,
-    gear: Object.assign({}, base.gear, s.gear || {}),
-    owned: s.owned || Object.values(base.gear).filter(Boolean)
-  });
+  return Object.assign(clone(base), s);
 }
 function saveCreator(id, patch) {
   creatorState[id] = Object.assign({}, creatorState[id] || {}, patch);
   store.set("creatorState", creatorState);
 }
 const me = () => viewAs.type === "creator" ? creator(viewAs.id) : null;
+const sat = c => Math.round((c.rating || 0) * 20);
 
-function avatarSVG(c, size = 64) {
-  const a = c.avatar, g = c.gear || {};
-  const cloak = GEAR.find(x => x.id === g.cloak);
-  const uid = c.id + "-" + size + "-" + Math.random().toString(36).slice(2, 6);
-  const hair = {
-    short: `<path d="M33,44 Q33,25 50,25 Q67,25 67,44 Q61,33 50,33 Q39,33 33,44Z" fill="${a.hair}"/>`,
-    long: `<path d="M32,62 L32,42 Q32,24 50,24 Q68,24 68,42 L68,62 L62,62 L62,40 Q56,33 50,33 Q44,33 38,40 L38,62Z" fill="${a.hair}"/>`,
-    bun: `<circle cx="50" cy="22" r="7" fill="${a.hair}"/><path d="M33,44 Q33,26 50,26 Q67,26 67,44 Q61,34 50,34 Q39,34 33,44Z" fill="${a.hair}"/>`,
-    curly: [30, 38, 46, 54, 62, 70].map((x, i) => `<circle cx="${x}" cy="${i % 2 ? 30 : 34}" r="7" fill="${a.hair}"/>`).join("")
-  }[a.hairStyle] || "";
-  const head = {
-    "head-circlet": `<path d="M35,36 Q50,30 65,36" stroke="#cfd6dc" stroke-width="3" fill="none"/><circle cx="50" cy="32" r="2.5" fill="#7fb7e6"/>`,
-    "head-crown": `<path d="M36,30 L40,18 L45,26 L50,15 L55,26 L60,18 L64,30Z" fill="#C99A2E" stroke="#8A6516" stroke-width="1"/>`,
-    "head-hat": `<ellipse cx="50" cy="30" rx="24" ry="5" fill="#6b4a2b"/><rect x="38" y="16" width="24" height="14" rx="4" fill="#7d5a35"/>`
-  }[g.head] || "";
-  const badge = g.badge ? `<circle cx="61" cy="83" r="5" fill="#C99A2E" stroke="#fff" stroke-width="1.5"/>` : "";
-  return `<svg class="avatar" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${esc(c.name)}'s avatar">
-    <clipPath id="clip-${uid}"><circle cx="50" cy="50" r="50"/></clipPath>
-    <g clip-path="url(#clip-${uid})">
-      <rect width="100" height="100" fill="#efe5d8"/>
-      ${cloak ? `<path d="M18,104 L28,58 Q50,46 72,58 L82,104Z" fill="${cloak.color}"/>` : ""}
-      <path d="M27,104 Q27,70 50,67 Q73,70 73,104Z" fill="${a.outfit}"/>
-      <rect x="45" y="56" width="10" height="12" fill="${a.skin}"/>
-      ${a.hairStyle === "long" ? hair : ""}
-      <circle cx="50" cy="45" r="16" fill="${a.skin}"/>
-      <circle cx="44" cy="46" r="1.8" fill="#221B1F"/><circle cx="56" cy="46" r="1.8" fill="#221B1F"/>
-      <path d="M45,52 Q50,55 55,52" stroke="#221B1F" stroke-width="1.4" fill="none"/>
-      ${a.hairStyle !== "long" ? hair : ""}
-      ${head}${badge}
-    </g></svg>`;
+function gatesFor(c, r) {
+  const g = [
+    { label: `${r.xp.toLocaleString()} XP`, have: `${c.xp.toLocaleString()} XP`, pass: c.xp >= r.xp },
+    { label: `${r.quests} quests completed`, have: `${c.questsDone}`, pass: c.questsDone >= r.quests }
+  ];
+  if (r.sat) g.push({ label: `Satisfaction score ${r.sat}+`, have: `${sat(c)}`, pass: sat(c) >= r.sat });
+  if (r.onTime) g.push({ label: `On-time rate ${r.onTime}%+`, have: `${c.onTime}%`, pass: c.onTime >= r.onTime });
+  if (r.below) g.push({ label: `${r.below.n}+ tier ${r.below.tier} quests`, have: `${(c.tierCounts || {})[r.below.tier] || 0}`, pass: ((c.tierCounts || {})[r.below.tier] || 0) >= r.below.n });
+  return g;
 }
-const bizMark = (b, cls = "") => `<span class="biz-mark ${cls}" aria-hidden="true">${esc((b.name || "?")[0])}</span>`;
+/* Returns the creator's standing: rank, how it was reached, and progress to the next rank. */
+function standing(c) {
+  if (c.fixedRank) { // generated pool creators
+    const i = rankIdx(c.fixedRank);
+    return { rank: RANKS[i], next: RANKS[i + 1] || null, progress: c.progress, placed: false, provisional: false, probation: false };
+  }
+  let earned = 0;
+  RANKS.forEach((r, i) => { if (gatesFor(c, r).every(g => g.pass)) earned = i; });
+  let i = earned, placed = false;
+  if (c.placed && rankIdx(c.placed) > earned) { i = rankIdx(c.placed); placed = true; }
+  const rank = RANKS[i], next = RANKS[i + 1] || null;
+  const progress = next ? Math.max(0, Math.min(1, (c.xp - rank.xp) / (next.xp - rank.xp))) : 1;
+  const probation = i > 0 && (c.onTime < 80 || sat(c) < rank.sat);
+  return { rank, next, progress, placed, provisional: placed && c.questsDone < 5, probation };
+}
 
-function eligibility(c, q) {
+/* Access rules between a creator's rank and a quest's tier. */
+function activeTrackers(cid) {
+  return Object.entries(trackers).filter(([k, t]) => k.endsWith(":" + cid) && t.step < 6 && !t.killed).map(([, t]) => t);
+}
+function access(c, q, ignoreTiming) {
+  const st = standing(c);
+  const h = tierIdx(st.rank.tier), qi = tierIdx(q.tier);
+  if (q.tier === "S+") {
+    return st.rank.id === "elite" && (q.invited || []).includes(c.id)
+      ? { ok: true, kind: "invite", label: "Invited (S+)", xp: 1 }
+      : { ok: false, kind: "blocked", label: "S+ quests are invite-only for Elites" };
+  }
+  if (st.probation && qi >= h) return { ok: false, kind: "blocked", label: "On probation: step-down quests only until your record recovers" };
+  if (qi === h) return { ok: true, kind: "home", label: `Home tier for ${st.rank.name}s`, xp: 1 };
+  if (qi === h - 1) {
+    if (!ignoreTiming) {
+      if (q.hoursAgo < 48) return { ok: false, kind: "blocked", label: `Home-rank head start: opens to you in ${48 - q.hoursAgo} hours` };
+      const cap = Math.max(1, Math.floor(q.slots / 3));
+      const used = Object.entries(trackers).filter(([k, t]) => k.startsWith(q.id + ":") && t.kind === "step-down").length;
+      if (used >= cap) return { ok: false, kind: "blocked", label: "Step-down slots for this quest are full" };
+      if (c.id && activeTrackers(c.id).filter(t => t.kind === "step-down").length >= 2) return { ok: false, kind: "blocked", label: "You already have 2 active step-down quests" };
+    }
+    return { ok: true, kind: "step-down", label: "Step down one tier (half XP)", xp: 0.5 };
+  }
+  if (qi === h + 1) {
+    if (!q.openToRising) return { ok: false, kind: "blocked", label: `Tier ${q.tier} is above your rank, and this quest isn't open to rising talent` };
+    if (st.progress < 0.75) return { ok: false, kind: "blocked", label: `Stretch quests need 75% progress to ${st.next.name} (you're at ${Math.round(st.progress * 100)}%)` };
+    if (!ignoreTiming && c.id && activeTrackers(c.id).some(t => t.kind === "stretch")) return { ok: false, kind: "blocked", label: "You already have an active stretch quest" };
+    return { ok: true, kind: "stretch", label: "Stretch quest (1.5× XP)", xp: 1.5 };
+  }
+  return { ok: false, kind: "blocked", label: qi < h ? `Tier ${q.tier} is reserved for lower ranks` : `Tier ${q.tier} is above your rank` };
+}
+
+function eligibility(c, q, ignoreTiming) {
   const checks = [];
-  const cRank = rankOf(c.xp);
-  checks.push({ label: `Rank ${q.minRank} or higher (yours: ${cRank})`, pass: rankIdx(cRank) >= rankIdx(q.minRank) });
+  const a = access(c, q, ignoreTiming);
+  checks.push({ label: a.label, pass: a.ok });
+  if (c.idVerified === false) checks.push({ label: "ID verification required", pass: false });
   const mode = q.platformMode || "all";
   const results = q.platforms.map(req => {
     const acct = c.platforms[req.p];
-    return { req, acct, followersOk: !!acct && acct.followers >= req.min, engOk: !!acct && acct.eng >= q.minEngagement };
+    return { req, acct, ok: !!acct && acct.followers >= req.min && acct.eng >= q.minEngagement };
   });
-  const platOk = mode === "all" ? results.every(r => r.followersOk && r.engOk) : results.some(r => r.followersOk && r.engOk);
+  const platOk = mode === "all" ? results.every(r => r.ok) : results.some(r => r.ok);
   results.forEach(r => {
-    const name = PLATFORMS[r.req.p];
-    checks.push({ label: `${name}: ${fmt(r.req.min)}+ verified followers` + (r.acct ? ` (yours: ${fmt(r.acct.followers)})` : " (not connected)"), pass: r.followersOk, soft: mode === "any" });
-    checks.push({ label: `${name}: engagement in the ${ordinal(q.minEngagement)} percentile or higher for accounts your size` + (r.acct ? ` (yours: ${ordinal(r.acct.eng)})` : ""), pass: r.engOk, soft: mode === "any" });
+    const n = PLATFORMS[r.req.p];
+    checks.push({ label: `${n}: ${fmt(r.req.min)}+ verified followers, engagement ${ordinal(q.minEngagement)} percentile+` + (r.acct ? ` (yours: ${fmt(r.acct.followers)}, ${ordinal(r.acct.eng)})` : " (not connected)"), pass: r.ok, soft: mode === "any" });
   });
-  if (mode === "any") checks.push({ label: "At least one listed platform meets both requirements", pass: platOk });
-  checks.push({ label: `Content fits: ${q.niches.join(", ")}`, pass: q.niches.some(n => c.niches.includes(n)) });
+  if (mode === "any") checks.push({ label: "At least one listed platform qualifies", pass: platOk });
+  checks.push({ label: `Content fits: ${q.niches.concat(q.otherNiche ? [q.otherNiche] : []).join(", ")}`, pass: q.niches.some(n => c.niches.includes(n)) || (!q.niches.length && !!q.otherNiche) });
   if (q.alcohol) {
     checks.push({ label: "Creator is 21+ (ID verified)", pass: !!c.age21 });
     checks.push({ label: `At least 70% of audience is 21+ (yours: ${c.audience21}%)`, pass: c.audience21 >= 70 });
   }
-  return { checks, ok: checks.filter(x => !x.soft).every(x => x.pass) };
+  return { checks, ok: checks.filter(x => !x.soft).every(x => x.pass), access: a };
 }
-const everyone = () => CREATOR_POOL.concat(FEATURED_CREATORS);
-const countQualified = q => everyone().filter(c => eligibility(c, q).ok).length;
+const everyone = () => CREATOR_POOL.concat(FEATURED_CREATORS.map(c => creator(c.id)));
+function qualified(q) {
+  const out = { total: 0, home: 0, step: 0, stretch: 0 };
+  everyone().forEach(c => {
+    const e = eligibility(c, q, true);
+    if (e.ok) { out.total++; if (e.access.kind === "home" || e.access.kind === "invite") out.home++; else if (e.access.kind === "step-down") out.step++; else out.stretch++; }
+  });
+  return out;
+}
 const poolSize = () => everyone().length;
 
-function paySummary(q) {
-  const parts = [];
-  if (q.pay.base) parts.push(money(q.pay.base));
-  if (q.pay.bonus) parts.push(`+ up to ${money(q.pay.bonus.cap)} bonus`);
-  return parts.join(" ") || "Bonus only";
+/* Achievement badges */
+function badgesFor(c) {
+  const st = standing(c);
+  const onTimeCount = Math.round(c.questsDone * c.onTime / 100);
+  const list = [
+    { icon: "★", name: "Getting started", earned: !!c.idVerified && Object.keys(c.platforms).length > 0, note: "Verify your ID and connect a social account" },
+    { icon: "✓", name: "Socials verified", earned: Object.keys(c.platforms).length > 0, note: Object.keys(c.platforms).map(p => PLATFORMS[p]).join(", ") },
+    { icon: "ID", name: "ID verified", earned: !!c.idVerified, note: "Government ID checked" },
+    { icon: "21", name: "21+ verified", earned: !!c.age21 && !!c.idVerified, note: "Can take alcohol quests" },
+    { icon: "1", name: "First quest", earned: c.questsDone >= 1, note: "Completed a first quest" },
+    { icon: "10", name: "Reliable", earned: onTimeCount >= 10, note: "10 quests on time" },
+    { icon: "50", name: "Dependable", earned: onTimeCount >= 50, note: "50 quests on time" },
+    { icon: "100", name: "Steadfast", earned: onTimeCount >= 100, note: "100 quests on time" }
+  ];
+  if (c.placed) list.push({ icon: "⇧", name: `Placed: ${rankById(c.placed).name}`, earned: true, note: st.provisional ? "Provisional: first 5 quests must be on time with 4★+" : "Placement confirmed" });
+  return list;
 }
-const payModelLabel = m => ({ deliverable: "Per deliverable", result: "Per result", both: "Deliverable + performance bonus" }[m]);
-const escrowFor = q => (q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0)) * q.slots;
 
 /* ============================================================
-   5. PAGES
+   5. QUEST TIER SUGGESTION
    ============================================================ */
+function effortHours(line) {
+  const s = line.toLowerCase();
+  const n = parseInt(s, 10) || 1;
+  if (/youtube|vlog|(\d+)\s*[–-]\s*(\d+)\s*min|long/.test(s) && !/short/.test(s)) return 8 * n;
+  if (/reel|tiktok|short|video/.test(s)) return 3 * n;
+  if (/photo|carousel|image/.test(s)) return /\d/.test(s) ? 0.5 * n : 2;
+  if (/stor(y|ies)|frame/.test(s)) return 0.3 * n;
+  return 2;
+}
+function suggestTier(q) {
+  const reasons = [];
+  const add = (pts, text) => { if (pts) reasons.push(`${text} (+${pts})`); return pts; };
+  let score = 0;
+  const hours = q.deliverables.reduce((s, d) => s + effortHours(d), 0);
+  score += add(hours >= 20 ? 3 : hours >= 8 ? 2 : hours >= 3 ? 1 : 0, `About ${Math.round(hours)} hours of production`);
+  const n = q.deliverables.length;
+  score += add(n >= 7 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0, `${n} deliverables`);
+  const reach = Math.max(0, ...q.platforms.map(p => p.min));
+  score += add(reach >= 50000 ? 3 : reach >= 10000 ? 2 : reach >= 2000 ? 1 : 0, `${fmt(reach)}+ followers required`);
+  const rights = q.usage === "ads" ? 3 : q.usage === "repost365" ? 2 : q.usage === "none" ? 0 : 1;
+  const live = q.ongoing ? 3 : q.liveDays >= 365 ? 2 : q.liveDays >= 180 ? 1 : 0;
+  score += add(Math.max(rights, live), rights >= live ? USAGE_RIGHTS[q.usage] : (q.ongoing ? "Post stays live ongoing" : `Post stays live ${LIVE_OPTIONS[q.liveDays]}`));
+  score += add(q.alcohol ? 1 : 0, "Regulated category (alcohol)");
+  const days = q.deadline.type === "days" ? q.deadline.days : Math.round((new Date(q.deadline.date) - Date.now()) / 864e5);
+  score += add(days < 7 ? 1 : 0, "Tight deadline (under 7 days)");
+  const pay = q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0);
+  score += add(pay >= 2000 ? 3 : pay >= 500 ? 2 : pay >= 150 ? 1 : 0, `${money(pay)} possible pay per creator`);
+  const tier = score >= 13 ? "S" : score >= 10 ? "A" : score >= 7 ? "B" : score >= 4 ? "C" : "D";
+  return { tier, score, reasons: reasons.length ? reasons : ["Simple, low-risk quest"] };
+}
 
-/* ---------- Home: businesses first, creators second ---------- */
+const fundFor = q => (q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0)) * q.slots;
+function paySummary(q) { return (q.pay.base ? money(q.pay.base) : "Bonus") + (q.pay.bonus ? ` + up to ${money(q.pay.bonus.cap)}` : ""); }
+const payModelLabel = m => ({ deliverable: "Per deliverable", result: "Per result", both: "Deliverable + performance bonus" }[m]);
+const liveQuests = () => quests.filter(q => q.status === "live");
+function promoteScheduled() {
+  quests.forEach(q => { if (q.status === "scheduled" && new Date(q.scheduledAt) <= new Date()) { q.status = "live"; q.hoursAgo = 0; } });
+}
+
+/* ============================================================
+   6. STANDARD AGREEMENT (draft — attorney review required)
+   ============================================================ */
+function agreementHTML(q) {
+  const b = bizOf(q);
+  return `
+  <div class="agreement">
+    <p class="muted small">Draft template for the demo. It must be reviewed by an attorney before real use.</p>
+    <h3>Standard quest agreement</h3>
+    <ol>
+      <li><b>Parties.</b> ${esc(b.name)} (the Business) and the creator who signs (the Creator). Guildpost provides the platform and holds payment; it is not a party to the creative work.</li>
+      <li><b>Work.</b> The Creator delivers: ${q.deliverables.map(esc).join("; ")}. Deadline: ${deadlineText(q)}.</li>
+      <li><b>Approval.</b> The Creator submits a private draft. The Business reviews it against the approval checklist and may request up to ${q.revisions} revision${q.revisions === 1 ? "" : "s"}, each citing a checklist item. If the Business does not respond within 5 days, the draft is approved automatically.</li>
+      <li><b>Payment.</b> The Business funds ${money(q.pay.base)} base payment${q.pay.bonus ? ` and a performance bonus of ${money(q.pay.bonus.perUnit)} per result up to ${money(q.pay.bonus.cap)}` : ""} before work starts. Base payment is released on approval and no later than 30 days after the work is completed. Unearned bonus funds are refunded to the Business after the tracking window.</li>
+      ${q.loot && q.loot.item ? `<li><b>Product or store credit.</b> ${esc(q.loot.item)}, retail value ${money(q.loot.value)}, reported as income to the Creator.</li>` : ""}
+      <li><b>Kill fee.</b> If the Business rejects the work after all revision rounds, the Creator receives 30% of the base payment and keeps all rights to the content. The Business may not use it.</li>
+      <li><b>Ownership and use.</b> The Creator owns the content. Usage rights granted to the Business: ${USAGE_RIGHTS[q.usage]}.</li>
+      <li><b>Keeping the post live.</b> ${liveText(q)}.${q.ongoing ? " The Creator may remove it after 12 months with 14 days' written notice." : ""} The Business may request earlier removal with notice and a reason; if the Creator broke no term, the Creator keeps full payment.</li>
+      <li><b>Disclosure.</b> Every sponsored post is clearly labelled (#ad or the platform's Paid Partnership tag), as the FTC requires.</li>
+      <li><b>Changes after signing.</b> Changes need a post-acceptance revision that the Creator accepts. If the Creator declines, the original terms stand, or either side may cancel without penalty before work is submitted.</li>
+      <li><b>Disputes.</b> Unresolved disagreements go to Guildpost review before any other step.</li>
+      <li><b>Order of precedence.</b> Custom terms add to this agreement. If they conflict with sections 3–11, this standard agreement controls.</li>
+    </ol>
+    <h3>Custom terms from ${esc(b.name)}</h3>
+    <p>${q.customTerms ? esc(q.customTerms).replace(/\n/g, "<br>") : "<span class='muted'>None.</span>"}</p>
+  </div>`;
+}
+
+/* ============================================================
+   7. SHARED PIECES
+   ============================================================ */
+function questCard(q, static_) {
+  const b = bizOf(q);
+  const c = me();
+  let status = "";
+  if (c && !static_) {
+    const e = eligibility(c, q);
+    status = e.ok ? `<span class="pill ok">${e.access.kind === "home" ? "You qualify" : e.access.kind === "step-down" ? "Step down" : e.access.kind === "stretch" ? "Stretch" : "Invited"}</span>` : `<span class="pill no">Not yet</span>`;
+  }
+  const tag = static_ ? "div" : "a";
+  return `
+  <${tag} class="quest-card" ${static_ ? "" : `href="#/quest/${q.id}"`}>
+    <div class="qc-top"><span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+</span>` : ""}${status}<span class="qc-tier">${tierBadge(q.tier)}</span></div>
+    <h3>${esc(q.title)}</h3>
+    <p class="muted small">${esc(b.name)}${b.city ? " · " + esc(b.city) : ""}</p>
+    <div class="qc-money"><span class="money">${q.pay.base ? money(q.pay.base) : "Bonus"}</span>${q.pay.bonus ? `<span class="pill">+ up to ${money(q.pay.bonus.cap)} bonus</span>` : ""}</div>
+    ${q.loot && q.loot.item ? `<p class="loot">${esc(q.loot.item)} <span class="muted">(${money(q.loot.value)} value)</span></p>` : ""}
+    <p class="qc-meta">${q.slots} slot${q.slots > 1 ? "s" : ""} · ${q.applicants || 0} applied · ${deadlineText(q)}</p>
+  </${tag}>`;
+}
+function shareBlock(url, title) {
+  const u = encodeURIComponent(url), t = encodeURIComponent(title);
+  return `<div class="share">
+    <button type="button" class="btn small" data-share="${esc(url)}" data-share-title="${esc(title)}">Share</button>
+    <div class="share-menu" hidden>
+      <button type="button" class="linkbtn" data-copy="${esc(url)}">Copy link</button>
+      <a href="mailto:?subject=${t}&body=${u}">Email</a>
+      <a href="sms:?&body=${t}%20${u}">Text message</a>
+      <a href="https://twitter.com/intent/tweet?url=${u}&text=${t}" target="_blank" rel="noopener">X</a>
+      <a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">Facebook</a>
+      <a href="https://www.linkedin.com/sharing/share-offsite/?url=${u}" target="_blank" rel="noopener">LinkedIn</a>
+    </div></div>`;
+}
+const pageURL = hash => location.href.split("#")[0] + hash;
+function faceFor(c, size = 40) {
+  if (c.photo) return `<img class="photo" src="${c.photo}" width="${size}" height="${size}" alt="${esc(c.name)}">`;
+  return `<span class="face-rank" style="width:${size}px;height:${size}px">${rankEmblem(standing(c).rank.id, size * .8)}</span>`;
+}
+const bizMark = (b, cls = "") => `<span class="biz-mark ${cls}" aria-hidden="true">${esc((b.name || "?")[0])}</span>`;
+
+/* ============================================================
+   8. PAGES
+   ============================================================ */
 function pageHome() {
-  const sample = QUESTS[0];
-  const sb = bizOf(sample);
+  const sample = quests.find(q => q.id === "q1") || liveQuests()[0];
   return `
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="eyebrow">For businesses and the creators they hire</p>
         <h1>Hire verified creators. <span class="accent">Pay only for approved work.</span></h1>
-        <p class="lead">Post a content campaign in minutes. Every creator's social accounts are verified, every agreement is in writing, and payment is held until you approve the content.</p>
+        <p class="lead">Post a content campaign in minutes. Every creator's social accounts and ID are verified, every agreement is in writing, and payment is held until you approve the content.</p>
         <div class="cta-row">
           <a class="btn primary lg" href="#/plan" data-as-business>Plan your first quest</a>
           <a class="btn ghost lg" href="#creators">I'm a creator →</a>
         </div>
-        <ul class="trust-row">
-          <li>Verified accounts</li><li>Written agreements</li><li>Payment held until approval</li>
-        </ul>
+        <ul class="trust-row"><li>Verified accounts</li><li>Written agreements</li><li>Payment held until approval</li></ul>
       </div>
       <div class="hero-card" aria-label="Sample quest">
         ${questCard(sample, true)}
-        <p class="muted small center">Sample quest from ${esc(sb.name)} (fictional)</p>
+        <p class="muted small center">Sample quest (fictional)</p>
       </div>
     </div>
   </section>
@@ -219,20 +394,20 @@ function pageHome() {
   <section class="wrap section">
     <h2 class="section-title">Why businesses trust it</h2>
     <div class="features">
-      <div class="feature"><span class="f-ico" aria-hidden="true">✓</span><h3>Real creators, real reach</h3><p>Creators sign in to each social account to prove they own it. Engagement is compared with accounts of similar size, so bought followers stand out.</p></div>
-      <div class="feature"><span class="f-ico" aria-hidden="true">✎</span><h3>Clear written terms</h3><p>Deliverables, an approval checklist, revision rounds, usage rights and how long posts stay live, agreed before work starts.</p></div>
-      <div class="feature"><span class="f-ico" aria-hidden="true">$</span><h3>Payment held until approval</h3><p>You fund the campaign up front. Creators get paid when you approve, or automatically if you don't respond in 5 days.</p></div>
-      <div class="feature"><span class="f-ico" aria-hidden="true">#</span><h3>See who qualifies first</h3><p>While you set requirements, a live count shows how many verified creators qualify, so you don't post a campaign nobody can take.</p></div>
+      <div class="feature"><span class="f-ico" aria-hidden="true">✓</span><h3>Real creators, real reach</h3><p>Creators verify their ID and sign in to each social account. Engagement is compared with accounts of similar size, so bought followers stand out.</p></div>
+      <div class="feature"><span class="f-ico" aria-hidden="true">✎</span><h3>Clear written terms</h3><p>A standard agreement both sides sign, plus your own custom terms, all previewed before anything goes live.</p></div>
+      <div class="feature"><span class="f-ico" aria-hidden="true">$</span><h3>Payment held until approval</h3><p>You fund the quest up front. Creators are paid when you approve their draft, or automatically if you don't respond in 5 days.</p></div>
+      <div class="feature"><span class="f-ico" aria-hidden="true">#</span><h3>The right level, suggested</h3><p>We suggest a quest tier from effort, reach and pay, and show how many verified creators qualify before you post.</p></div>
     </div>
   </section>
 
   <section class="wrap section">
     <h2 class="section-title">How it works</h2>
     <ol class="how">
-      <li><b>Plan</b><span>Set deliverables, requirements, pay and any product or store credit.</span></li>
-      <li><b>Choose</b><span>Qualified creators apply. You accept the ones you want.</span></li>
-      <li><b>Fund</b><span>Payment is held securely. The agreement is now sealed.</span></li>
-      <li><b>Review</b><span>Approve a private draft before anything goes live.</span></li>
+      <li><b>Plan</b><span>Deliverables, requirements, pay, and any product or store credit.</span></li>
+      <li><b>Review &amp; schedule</b><span>Preview the full quest, share it with your team, then schedule or publish.</span></li>
+      <li><b>Sign &amp; fund</b><span>Qualified creators sign; you accept and fund. The agreement is sealed.</span></li>
+      <li><b>Review drafts</b><span>Creators submit in a private workroom. Approve or request changes.</span></li>
       <li><b>Publish</b><span>The post goes live, payment is released, and both sides rate each other.</span></li>
     </ol>
   </section>
@@ -247,19 +422,14 @@ function pageHome() {
     <div class="wrap creator-grid">
       <div>
         <p class="eyebrow light">For creators</p>
-        <h2>Join the guild. <span class="accent-light">Start at F. Rise to S.</span></h2>
-        <p class="lead light">Take on paid quests from verified local businesses. Every quest you finish on time earns XP, Guild Coins and gear for your adventurer. Small accounts are welcome: you're measured against creators your size.</p>
-        <div class="cta-row">
-          <a class="btn gold lg" href="#/board" data-as-creator>Browse the Quest Board</a>
-        </div>
-        <ul class="creator-points">
-          <li>Pay held before you start</li><li>Set revision rounds and a kill fee</li><li>You own your content</li>
-        </ul>
+        <h2>Join the guild. <span class="accent-light">Rise from Recruit to Elite.</span></h2>
+        <p class="lead light">Take on paid quests from verified businesses. Every quest you finish on time earns XP toward your next rank, and each rank opens bigger quests. Established creators can be placed at a higher starting rank.</p>
+        <div class="cta-row"><a class="btn gold lg" href="#/board" data-as-creator>Browse the Quest Board</a></div>
+        <ul class="creator-points"><li>Pay held before you start</li><li>Set revision rounds and a kill fee</li><li>You own your content</li></ul>
       </div>
       <div class="ladder-card">
-        <div class="avatar-row">${FEATURED_CREATORS.slice(0, 4).map(c => avatarSVG(creator(c.id), 72)).join("")}</div>
         <div class="ladder">
-          ${RANKS.map(r => `<div class="rung">${rankBadge(r)}<b>${RANK_TITLES[r]}</b></div>`).join("")}
+          ${RANKS.map(r => `<div class="rung">${rankEmblem(r.id, 44)}<b>${r.name}</b><small>Tier ${r.tier}</small></div>`).join("")}
         </div>
       </div>
     </div>
@@ -276,72 +446,62 @@ function pageHome() {
   </section>`;
 }
 
-/* ---------- Quest card ---------- */
-function questCard(q, static_) {
-  const b = bizOf(q);
+/* ---------- Quest Board with search and filters ---------- */
+function boardList(params) {
+  const s = (params.get("q") || "").toLowerCase().trim();
+  const cat = params.get("cat") || "all", tier = params.get("tier") || "all", plat = params.get("plat") || "all";
+  const sort = params.get("sort") || "new", mine = params.get("mine") === "1";
   const c = me();
-  let status = "";
-  if (c && !static_) status = eligibility(c, q).ok ? `<span class="pill ok">You qualify</span>` : `<span class="pill no">Not yet</span>`;
-  const tag = static_ ? "div" : "a";
-  return `
-  <${tag} class="quest-card" ${static_ ? "" : `href="#/quest/${q.id}"`}>
-    <div class="qc-top"><span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+</span>` : ""}${status}<span class="qc-rank">${rankBadge(q.minRank)}</span></div>
-    <h3>${esc(q.title)}</h3>
-    <p class="muted small">${esc(b.name)}${b.city ? " · " + esc(b.city) : ""}</p>
-    <div class="qc-money"><span class="money">${q.pay.base ? money(q.pay.base) : "Bonus"}</span>${q.pay.bonus ? `<span class="pill">+ up to ${money(q.pay.bonus.cap)} bonus</span>` : ""}</div>
-    ${q.loot && q.loot.item ? `<p class="loot">${esc(q.loot.item)} <span class="muted">(${money(q.loot.value)} value)</span></p>` : ""}
-    <p class="qc-meta">${q.slots} slot${q.slots > 1 ? "s" : ""} · ${q.applicants || 0} applied · ${q.deadlineDays} days</p>
-  </${tag}>`;
-}
-
-/* ---------- Quest Board ---------- */
-function pageBoard(params) {
-  const cat = params.get("cat") || "all";
-  const rank = params.get("rank") || "all";
-  const mine = params.get("mine") === "1";
-  const c = me();
-  let list = allQuests();
+  let list = liveQuests();
+  if (s) list = list.filter(q => [q.title, bizOf(q).name, bizOf(q).city, catLabel(q.category), q.deliverables.join(" ")].join(" ").toLowerCase().includes(s));
   if (cat !== "all") list = list.filter(q => q.category === cat);
-  if (rank !== "all") list = list.filter(q => q.minRank === rank);
+  if (tier !== "all") list = list.filter(q => q.tier === tier);
+  if (plat !== "all") list = list.filter(q => q.platforms.some(p => p.p === plat));
   if (mine && c) list = list.filter(q => eligibility(c, q).ok);
-  const link = (k, v) => { const p = new URLSearchParams(params); p.set(k, v); return "#/board?" + p.toString(); };
-  const qualifying = c ? allQuests().filter(q => eligibility(c, q).ok).length : 0;
+  const pay = q => q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0);
+  const due = q => q.deadline.type === "days" ? q.deadline.days : Math.round((new Date(q.deadline.date) - Date.now()) / 864e5);
+  list.sort(sort === "pay" ? (a, b) => pay(b) - pay(a) : sort === "deadline" ? (a, b) => due(a) - due(b) : (a, b) => a.hoursAgo - b.hoursAgo);
+  return list;
+}
+function pageBoard(params) {
+  const c = me();
+  const opts = (name, val, pairs) => `<select name="${name}" aria-label="${name}">${pairs.map(([v, l]) => `<option value="${v}" ${val === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const qualifying = c ? liveQuests().filter(q => eligibility(c, q).ok).length : 0;
+  const st = c && standing(c);
   const greet = c
-    ? `<p class="greet">Welcome back, adventurer ${esc(c.name.split(" ")[0])}. <b>${qualifying}</b> open quest${qualifying === 1 ? "" : "s"} match your rank.</p>`
-    : `<p class="greet">Browse what creators see. <a href="#/plan">Plan a quest</a> to add yours.</p>`;
+    ? `<p class="greet">Welcome back, ${esc(c.name.split(" ")[0])}. As a ${st.rank.name} your home tier is <b>${st.rank.tier}</b>; <b>${qualifying}</b> open quest${qualifying === 1 ? "" : "s"} match you.</p>`
+    : `<p class="greet">This is what creators see. <a href="#/plan">Plan a quest</a> to add yours.</p>`;
   return `
   <div class="wrap page">
     <div class="page-head"><h1>Quest Board</h1>${greet}</div>
-    <div class="board-layout">
-      <aside class="filters" aria-label="Filters">
-        <div class="filter-group">
-          <h2 class="filter-title">Category</h2>
-          <div class="chips scroll-x">
-            <a class="chip ${cat === "all" ? "on" : ""}" href="${link("cat", "all")}">All</a>
-            ${Object.keys(CATEGORIES).map(k => `<a class="chip ${cat === k ? "on" : ""}" href="${link("cat", k)}">${CATEGORIES[k]}</a>`).join("")}
-          </div>
-        </div>
-        <div class="filter-group">
-          <h2 class="filter-title">Minimum rank</h2>
-          <div class="chips scroll-x">
-            <a class="chip ${rank === "all" ? "on" : ""}" href="${link("rank", "all")}">Any</a>
-            ${RANKS.map(r => `<a class="chip ${rank === r ? "on" : ""}" href="${link("rank", r)}" aria-label="${r}-Rank">${r}</a>`).join("")}
-          </div>
-        </div>
-        ${c ? `<a class="chip toggle ${mine ? "on" : ""}" href="${link("mine", mine ? "0" : "1")}">${mine ? "✓ " : ""}Only quests I qualify for</a>` : ""}
-      </aside>
-      <div class="grid">${list.map(q => questCard(q)).join("") || `<p class="muted">No quests match these filters.</p>`}</div>
-    </div>
+    <form class="toolbar" id="boardTools" role="search" onsubmit="return false">
+      <label class="search"><span class="sr">Search quests</span><input type="search" name="q" placeholder="Search quests, businesses, cities…" value="${esc(params.get("q") || "")}" maxlength="80"></label>
+      ${opts("cat", params.get("cat") || "all", [["all", "All categories"], ...Object.entries(CATEGORIES)])}
+      ${opts("tier", params.get("tier") || "all", [["all", "All tiers"], ...TIERS.map(t => [t, "Tier " + t])])}
+      ${opts("plat", params.get("plat") || "all", [["all", "All platforms"], ...Object.entries(PLATFORMS)])}
+      ${opts("sort", params.get("sort") || "new", [["new", "Newest"], ["pay", "Highest pay"], ["deadline", "Soonest deadline"]])}
+      ${c ? `<label class="inline-check"><input type="checkbox" name="mine" ${params.get("mine") === "1" ? "checked" : ""}> Only quests I can take</label>` : ""}
+    </form>
+    <p class="muted small" id="boardCount"></p>
+    <div class="grid" id="boardGrid"></div>
   </div>`;
+}
+function renderBoardGrid() {
+  const params = new URLSearchParams(location.hash.split("?")[1] || "");
+  const list = boardList(params);
+  $("#boardGrid").innerHTML = list.map(q => questCard(q)).join("") || `<p class="muted">No quests match. Try clearing a filter.</p>`;
+  $("#boardCount").textContent = `${list.length} quest${list.length === 1 ? "" : "s"}`;
 }
 
 /* ---------- Quest detail ---------- */
 function pageQuest(id) {
   const q = findQuest(id);
-  if (!q) return notFound();
+  if (!q || (q.status !== "live" && !ownsQuest(q))) return notFound();
+  if (q.status !== "live") { location.replace("#/preview/" + id); return ""; }
   const b = bizOf(q);
   const c = me();
   const t = c && trackers[q.id + ":" + c.id];
+  const signed = Object.entries(trackers).filter(([k, tr]) => k.startsWith(q.id + ":"));
   let side;
   if (c) {
     const e = eligibility(c, q);
@@ -349,61 +509,96 @@ function pageQuest(id) {
     <div class="card">
       <h2>Can ${esc(c.name.split(" ")[0])} take this quest?</h2>
       <ul class="checks">${e.checks.map(x => `<li class="${x.pass ? "pass" : "fail"}${x.soft ? " soft" : ""}"><span class="sr">${x.pass ? "Met:" : "Not met:"}</span>${esc(x.label)}</li>`).join("")}</ul>
-      ${t ? `<a class="btn primary block" href="#/tracker/${q.id}">Open quest tracker</a>`
-          : e.ok ? `<button class="btn primary block" data-apply="${q.id}">Accept this quest</button>`
-                 : `<p class="muted small">Not eligible yet. Lower-rank quests earn XP toward this one.</p>`}
+      ${t ? `<a class="btn primary block" href="#/workroom/${q.id}/${c.id}">Open quest workroom</a>`
+          : e.ok ? `<button class="btn primary block" data-toggle="#signBox">Review agreement &amp; accept</button>`
+                 : `<p class="muted small">Not eligible yet. Finishing quests at your home tier earns XP toward the next rank.</p>`}
     </div>`;
-  } else {
+  } else if (ownsQuest(q)) {
+    const qa = qualified(q);
     side = `
     <div class="card">
-      <h2>Who qualifies</h2>
-      <p class="big-number">${countQualified(q)}<small> of ${poolSize()} demo creators</small></p>
-      <p class="muted small">Businesses see this live while planning a quest.</p>
+      <h2>Your quest</h2>
+      <p class="big-number">${qa.total}<small> creators qualify (${qa.home} home rank, ${qa.step} step-down${qa.stretch ? `, ${qa.stretch} stretch` : ""})</small></p>
+      <div class="edit-menu">
+        <button class="btn block" data-toggle="#editMenu" aria-expanded="false">Edit ▾</button>
+        <div id="editMenu" class="dropdown" hidden>
+          ${signed.length ? `<button class="linkbtn" disabled>Edit quest <small>(locked: ${signed.length} creator${signed.length > 1 ? "s have" : " has"} signed)</small></button>
+            <button class="linkbtn" data-toggle="#reviseBox">Propose post-acceptance revision</button>`
+            : `<a href="#/plan?edit=${q.id}">Edit quest</a>`}
+        </div>
+      </div>
+      <form id="reviseBox" class="form" hidden>
+        <label>What would change, and why? <textarea name="revise" rows="3" data-max="500" required></textarea></label>
+        <button class="btn primary small" type="submit" data-revise="${q.id}">Notify signed creators</button>
+        <p class="muted small">Creators must accept. If they decline, the original terms stand.</p>
+      </form>
+      <h3>Creators on this quest</h3>
+      ${signed.length ? `<ul class="plain-list">${signed.map(([k, tr]) => { const cr = creator(k.split(":")[1]); return `<li><a href="#/workroom/${q.id}/${cr.id}">${esc(cr.name)}</a> · ${STEPS[tr.step][0]}${tr.killed ? " (rejected)" : ""}</li>`; }).join("")}</ul>` : `<p class="muted small">No one has signed yet. Switch to a creator to try accepting it.</p>`}
     </div>`;
+  } else {
+    const qa = qualified(q);
+    side = `<div class="card"><h2>Who qualifies</h2><p class="big-number">${qa.total}<small> of ${poolSize()} demo creators</small></p></div>`;
   }
+  const canAsk = c && c.idVerified !== false && Object.keys(c.platforms).length;
   return `
   <div class="wrap page">
     <a class="back" href="#/board">← Quest Board</a>
     <div class="detail">
       <div>
-        <div class="qc-top">${rankBadge(q.minRank, "lg")}<span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+ only</span>` : ""}</div>
+        <div class="qc-top">${tierBadge(q.tier, "lg")}<span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+ only</span>` : ""}${q.openToRising ? `<span class="pill">Open to rising talent</span>` : ""}<span class="push">${shareBlock(pageURL("#/quest/" + q.id), q.title + " on Guildpost")}</span></div>
         <h1 class="detail-title">${esc(q.title)}</h1>
         <p class="byline">${b.id ? `<a href="#/business/${b.id}">${esc(b.name)}</a>` : esc(b.name)}${b.city ? " · " + esc(b.city) : ""} ${(b.verified || []).length ? `<span class="pill ok">Verified business</span>` : ""}</p>
-
-        <div class="card">
-          <h2>Deliverables</h2>
-          <ul class="plain-list">${q.deliverables.map(d => `<li>${esc(d)}</li>`).join("")}</ul>
-          <h3>Approval checklist</h3>
-          <p class="muted small">A draft can only be rejected by pointing to an item on this list.</p>
-          <ul class="ticks">${q.checklist.map(d => `<li>${esc(d)}</li>`).join("")}</ul>
-        </div>
-
-        <div class="card">
-          <h2>Payment ${aka("Bounty")}</h2>
-          <dl class="facts">
-            <dt>Pay model</dt><dd>${payModelLabel(q.pay.model)}</dd>
-            <dt>Base payment</dt><dd>${q.pay.base ? money(q.pay.base) + " per creator" : "None (bonus only)"}</dd>
-            ${q.pay.bonus ? `<dt>Performance bonus</dt><dd>${money(q.pay.bonus.perUnit)} each for ${esc(q.pay.bonus.kind)}, up to ${money(q.pay.bonus.cap)}. Funded up front; any unearned amount is refunded after the tracking window.</dd>` : ""}
-            ${q.loot && q.loot.item ? `<dt>Product or store credit ${aka("Loot")}</dt><dd>${esc(q.loot.item)}. Retail value ${money(q.loot.value)}, which counts as taxable income.</dd>` : ""}
-            <dt>Held until approval</dt><dd>${money(escrowFor(q))} for ${q.slots} slot${q.slots > 1 ? "s" : ""}</dd>
-          </dl>
-        </div>
-
-        <div class="card">
-          <h2>Agreement terms</h2>
-          <dl class="facts">
-            <dt>Usage rights</dt><dd>${USAGE_RIGHTS[q.usage]}</dd>
-            <dt>Stays live</dt><dd>At least ${q.liveDays} days</dd>
-            <dt>Revisions</dt><dd>${q.revisions} round${q.revisions > 1 ? "s" : ""} included</dd>
-            <dt>Deadline</dt><dd>${q.deadlineDays} days after acceptance</dd>
-            <dt>No response</dt><dd>Draft approves automatically after 5 days</dd>
-            <dt>Kill fee</dt><dd>30% if rejected after all revisions; the creator keeps the content</dd>
-            <dt>Ownership</dt><dd>The creator owns the content. Removal requests need notice and a reason; if the creator broke no rule, they keep their pay.</dd>
-          </dl>
+        ${questBody(q)}
+        ${c && !t && eligibility(c, q).ok ? `
+        <div class="card sign-box" id="signBox" hidden>
+          <h2>Agreement</h2>
+          ${agreementHTML(q)}
+          <label class="inline-check"><input type="checkbox" id="agreeChk"> I've read and agree to the standard agreement and this quest's custom terms.</label>
+          <button class="btn primary lg" data-apply="${q.id}" disabled id="applyBtn">Sign &amp; apply</button>
+        </div>` : ""}
+        <div class="card" id="qa">
+          <h2>Questions &amp; answers</h2>
+          <p class="muted small">Answers are public so every applicant gets the same information.</p>
+          ${(q.qa || []).map((x, i) => `
+            <div class="qa-item"><p><b>Q:</b> ${esc(x.q)} <span class="muted small">— ${esc(x.by)}</span></p>
+            ${x.a ? `<p><b>A:</b> ${esc(x.a)}</p>` : ownsQuest(q) ? `<form class="qa-answer" data-answer="${i}"><input name="a" maxlength="500" placeholder="Write an answer…" required><button class="btn small">Answer</button></form>` : `<p class="muted small">Awaiting answer</p>`}</div>`).join("") || `<p class="muted">No questions yet.</p>`}
+          ${canAsk ? `<form class="form" id="askForm"><label>Ask ${esc(b.name)} a question <textarea name="q" rows="2" data-max="500" required></textarea></label><button class="btn small">Post question</button></form>` : c ? `<p class="muted small">Verify your ID to ask questions.</p>` : ""}
         </div>
       </div>
       <aside class="side">${side}</aside>
     </div>
+  </div>`;
+}
+function questBody(q) {
+  return `
+  <div class="card">
+    <h2>Deliverables</h2>
+    <ul class="plain-list">${q.deliverables.map(d => `<li>${esc(d)}</li>`).join("")}</ul>
+    <h3>Approval checklist ${info("checklist")}</h3>
+    <ul class="ticks">${q.checklist.map(d => `<li>${esc(d)}</li>`).join("")}</ul>
+  </div>
+  <div class="card">
+    <h2>Payment ${aka("Bounty")}</h2>
+    <dl class="facts">
+      <dt>Pay model</dt><dd>${payModelLabel(q.pay.model)}</dd>
+      <dt>Base payment</dt><dd>${q.pay.base ? money(q.pay.base) + " per creator" : "None (bonus only)"}</dd>
+      ${q.pay.bonus ? `<dt>Performance bonus ${info("bonus")}</dt><dd>${money(q.pay.bonus.perUnit)} each for ${esc(q.pay.bonus.kind)}, up to ${money(q.pay.bonus.cap)}</dd>` : ""}
+      ${q.loot && q.loot.item ? `<dt>Product or store credit ${aka("Loot")}</dt><dd>${esc(q.loot.item)} (retail value ${money(q.loot.value)}, taxable)</dd>` : ""}
+      <dt>Held until approval</dt><dd>${money(fundFor(q))} for ${q.slots} slot${q.slots > 1 ? "s" : ""}</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Agreement terms</h2>
+    <dl class="facts">
+      <dt>Deadline ${info("deadline")}</dt><dd>${deadlineText(q)}</dd>
+      <dt>Usage rights ${info("usage")}</dt><dd>${USAGE_RIGHTS[q.usage]}</dd>
+      <dt>Stays live ${info("live")}</dt><dd>${liveText(q)}</dd>
+      <dt>Revisions ${info("revisions")}</dt><dd>${q.revisions} round${q.revisions === 1 ? "" : "s"}</dd>
+      <dt>Kill fee ${info("killfee")}</dt><dd>30% of base payment; the creator keeps the content</dd>
+      ${q.customTerms ? `<dt>Custom terms ${info("custom")}</dt><dd>${esc(q.customTerms)}</dd>` : ""}
+    </dl>
+    <button class="linkbtn" data-toggle="#fullAgreement">Read the full agreement</button>
+    <div id="fullAgreement" hidden>${agreementHTML(q)}</div>
   </div>`;
 }
 
@@ -411,66 +606,69 @@ function pageQuest(id) {
 function pageCreator(id) {
   const c = creator(id);
   if (!c) return notFound();
-  const r = rankOf(c.xp);
-  const next = RANKS[rankIdx(r) + 1];
-  const pct = next ? Math.round((c.xp - RANK_XP[r]) / (RANK_XP[next] - RANK_XP[r]) * 100) : 100;
+  const st = standing(c);
   const isMe = viewAs.type === "creator" && viewAs.id === id;
-  const armory = isMe ? `
-    <div class="card">
-      <div class="card-head"><h2>Armory</h2><span class="coins">${c.coins} Guild Coins</span></div>
-      <p class="muted small">Coins are earned from quests. They have no cash value and can't be bought, sold or traded.</p>
-      <div class="gear-grid">
-        ${GEAR.map(g => {
-          const owned = c.owned.includes(g.id), equipped = c.gear[g.slot] === g.id;
-          const action = equipped ? `<button class="btn small" data-unequip="${g.slot}">Remove</button>`
-            : owned ? `<button class="btn small" data-equip="${g.id}">Equip</button>`
-            : `<button class="btn small" data-buy="${g.id}" ${c.coins < g.cost ? "disabled" : ""}>${g.cost} coins</button>`;
-          return `<div class="gear ${equipped ? "on" : ""}"><b>${g.name}</b><small>${g.slot}${equipped ? " · equipped" : ""}</small>${action}</div>`;
-        }).join("")}
-      </div>
-    </div>` : "";
+  const gates = st.next ? gatesFor(c, st.next) : [];
   return `
   <div class="wrap page">
     <div class="profile-layout">
       <aside class="card profile-card">
-        ${avatarSVG(c, 140)}
-        <p class="eyebrow">${isMe ? "Your adventurer" : "Adventurer"}</p>
+        <div class="photo-slot">${faceFor(c, 128)}</div>
+        ${isMe ? `<label class="btn small upload">Upload photo<input type="file" accept="image/*" id="photoInput" hidden></label>
+          ${c.photoStatus ? `<p class="small muted">${c.photoStatus}</p>` : `<p class="small muted">Optional. Faces not required once your ID is verified. Every photo is checked for nudity, violence and drugs.</p>`}` : ""}
+        <p class="eyebrow">${isMe ? "Your adventurer profile" : "Adventurer"}</p>
         <h1>${esc(c.name)}</h1>
         <p class="muted">${esc(c.handle)} · ${esc(c.city)}</p>
-        <div class="rank-line">${rankBadge(r, "lg")}<div><b>${r}-Rank ${RANK_TITLES[r]}</b>${c.officer ? `<span class="pill officer">Officer</span>` : ""}</div></div>
-        <div class="xpbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to next rank"><span style="width:${pct}%"></span></div>
-        <p class="small muted">${fmt(c.xp)} XP${next ? ` · ${fmt(RANK_XP[next] - c.xp)} XP to ${next}-Rank` : " · Highest rank"}</p>
+        <div class="rank-line">${rankEmblem(st.rank.id, 40)}<div><b>${st.rank.name}</b><small>Home tier ${st.rank.tier} ${info("rank")}</small></div></div>
+        ${st.placed ? `<p><span class="pill">${st.provisional ? "Provisional placement" : "Placed"}</span></p>` : ""}
+        ${st.probation ? `<p><span class="pill no">On probation</span></p>` : ""}
         <div class="chips wrap-chips">${c.niches.map(n => `<span class="chip static">${n}</span>`).join("")}</div>
       </aside>
       <div>
         <div class="stats">
           <div class="stat"><b>${c.questsDone}</b><small>Quests completed</small></div>
           <div class="stat"><b>${c.onTime}%</b><small>On time</small></div>
-          <div class="stat"><b>${c.rating.toFixed(1)}</b><small>Business rating</small></div>
-          <div class="stat"><b>${c.audience21}%</b><small>Audience 21+</small></div>
+          <div class="stat"><b>${sat(c)}</b><small>Satisfaction score</small></div>
+          <div class="stat"><b>${c.xp.toLocaleString()}</b><small>XP</small></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>${st.next ? `Progress to ${st.next.name}` : "Highest rank reached"}</h2>${st.next ? rankEmblem(st.next.id, 28) : ""}</div>
+          ${st.next ? `<div class="xpbar" role="progressbar" aria-valuenow="${Math.round(st.progress * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="XP progress"><span style="width:${Math.round(st.progress * 100)}%"></span></div>
+          <p class="small muted">${Math.round(st.progress * 100)}% of the XP needed. Every gate below must also be met.</p>
+          <ul class="checks">${gates.map(g => `<li class="${g.pass ? "pass" : "fail"}">${esc(g.label)} <span class="muted">(now: ${esc(g.have)})</span></li>`).join("")}</ul>` : `<p>${esc(st.rank.desc)}</p>`}
+          <a class="small" href="#/guide#xp">How ranks and XP work</a>
+        </div>
+        <div class="card">
+          <h2>Badges</h2>
+          <div class="badges">${badgesFor(c).map(b => `<div class="badge ${b.earned ? "" : "locked"}" title="${esc(b.note)}"><span class="badge-ico">${b.icon}</span><b>${esc(b.name)}</b><small>${b.earned ? esc(b.note) : "Not yet"}</small></div>`).join("")}</div>
         </div>
         <div class="card">
           <h2>Verified accounts</h2>
           <ul class="accounts">
-            ${Object.entries(c.platforms).map(([p, a]) => `
-              <li><b>${PLATFORMS[p]}</b><span class="pill ok">Ownership verified</span>
-              <span>${fmt(a.followers)} followers</span>
-              <span class="muted">Engagement: ${ordinal(a.eng)} percentile for its size</span></li>`).join("")}
+            ${Object.entries(c.platforms).map(([p, a]) => `<li><b>${PLATFORMS[p]}</b><span class="pill ok">Ownership verified</span><span>${fmt(a.followers)} followers</span><span class="muted">Engagement: ${ordinal(a.eng)} percentile for its size</span></li>`).join("")}
+            <li><b>Government ID</b>${c.idVerified ? `<span class="pill ok">Verified</span>` : isMe ? `<button class="btn small" data-verify-id>Verify ID</button><span class="muted small">Demo: simulated. The real app uses Stripe Identity, so Guildpost never stores ID images.</span>` : `<span class="pill no">Not verified</span>`}</li>
           </ul>
-          <p class="muted small">${c.age21 ? "Age 21+ verified." : "Under 21: alcohol quests are hidden."} Engagement is compared with accounts of similar size on the same platform.</p>
+          <p class="muted small">${c.age21 ? "Age 21+ verified." : "Under 21: alcohol quests are hidden."}</p>
         </div>
-        ${armory}
+        <div class="card locked-card">
+          <h2>🔒 Armory</h2>
+          <p class="muted">Avatars, gear and Guild Coins unlock after launch.</p>
+        </div>
       </div>
     </div>
   </div>`;
 }
 
-/* ---------- Business profile ---------- */
+/* ---------- Business profile and quest management ---------- */
 function pageBusiness(id) {
   const b = findBiz(id);
   if (!b) return notFound();
-  const qs = allQuests().filter(q => q.businessId === id);
   const isMe = isBiz() && viewAs.id === id;
+  const mine = quests.filter(q => q.businessId === id);
+  const group = (status, title, link) => {
+    const list = mine.filter(q => q.status === status);
+    return `<div class="stage"><h3>${title} <span class="count-pill">${list.length}</span></h3>${list.length ? `<ul class="stage-list">${list.map(q => `<li><a href="${link(q)}">${esc(q.title)}</a>${tierBadge(q.tier)}${status === "scheduled" ? `<small class="muted">${fmtDateTime(q.scheduledAt)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="muted small">None</p>`}</div>`;
+  };
   return `
   <div class="wrap page">
     <div class="card biz-head">
@@ -488,27 +686,58 @@ function pageBusiness(id) {
       <div class="stat"><b>${b.rating.toFixed(1)}</b><small>Creator rating</small></div>
       <div class="stat"><b>${b.questsPosted}</b><small>Quests posted</small></div>
     </div>
-    <h2 class="section-title">Open quests</h2>
-    <div class="grid">${qs.map(q => questCard(q)).join("") || `<p class="muted">No open quests.</p>`}</div>
+    ${isMe ? `
+      <h2 class="section-title">Your quests ${info("stages")}</h2>
+      <div class="stages">
+        ${group("draft", "Drafts", q => `#/plan?edit=${q.id}`)}
+        ${group("review", "Ready for review", q => `#/preview/${q.id}`)}
+        ${group("scheduled", "Scheduled", q => `#/preview/${q.id}`)}
+        ${group("live", "Live", q => `#/quest/${q.id}`)}
+      </div>` : `
+      <h2 class="section-title">Open quests</h2>
+      <div class="grid">${mine.filter(q => q.status === "live").map(q => questCard(q)).join("") || `<p class="muted">No open quests.</p>`}</div>`}
   </div>`;
 }
 
-/* ---------- Creators roster ---------- */
-function pageCreators() {
+/* ---------- Creators roster with search and filters ---------- */
+function pageCreators(params) {
+  const opts = (name, val, pairs) => `<select name="${name}" aria-label="${name}">${pairs.map(([v, l]) => `<option value="${v}" ${val === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
   return `
   <div class="wrap page">
     <div class="page-head"><h1>Creators</h1><p class="greet">Sample verified creators. In the full app, businesses see who qualifies for each quest.</p></div>
-    <div class="grid">${FEATURED_CREATORS.map(base => {
-      const c = creator(base.id), r = rankOf(c.xp);
-      return `<a class="roster-card" href="#/creator/${c.id}">${avatarSVG(c, 64)}
-        <div><h3>${esc(c.name)}</h3><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
-        <p class="small">${rankBadge(r)} ${RANK_TITLES[r]} · ${c.questsDone} quests · ${c.rating.toFixed(1)}★</p></div></a>`;
-    }).join("")}</div>
+    <form class="toolbar" id="rosterTools" role="search" onsubmit="return false">
+      <label class="search"><span class="sr">Search creators</span><input type="search" name="q" placeholder="Search names, handles, cities, niches…" value="${esc(params.get("q") || "")}" maxlength="80"></label>
+      ${opts("rank", params.get("rank") || "all", [["all", "All ranks"], ...RANKS.map(r => [r.id, r.name])])}
+      ${opts("plat", params.get("plat") || "all", [["all", "All platforms"], ...Object.entries(PLATFORMS)])}
+      ${opts("niche", params.get("niche") || "all", [["all", "All niches"], ...NICHES.map(n => [n, n])])}
+      ${opts("sort", params.get("sort") || "rank", [["rank", "Highest rank"], ["rating", "Best rated"], ["quests", "Most quests"]])}
+    </form>
+    <p class="muted small" id="rosterCount"></p>
+    <div class="grid" id="rosterGrid"></div>
   </div>`;
+}
+function renderRosterGrid() {
+  const p = new URLSearchParams(location.hash.split("?")[1] || "");
+  const s = (p.get("q") || "").toLowerCase().trim();
+  let list = FEATURED_CREATORS.map(x => creator(x.id));
+  if (s) list = list.filter(c => [c.name, c.handle, c.city, c.niches.join(" ")].join(" ").toLowerCase().includes(s));
+  if ((p.get("rank") || "all") !== "all") list = list.filter(c => standing(c).rank.id === p.get("rank"));
+  if ((p.get("plat") || "all") !== "all") list = list.filter(c => c.platforms[p.get("plat")]);
+  if ((p.get("niche") || "all") !== "all") list = list.filter(c => c.niches.includes(p.get("niche")));
+  const sort = p.get("sort") || "rank";
+  list.sort(sort === "rating" ? (a, b) => b.rating - a.rating : sort === "quests" ? (a, b) => b.questsDone - a.questsDone : (a, b) => rankIdx(standing(b).rank.id) - rankIdx(standing(a).rank.id));
+  $("#rosterGrid").innerHTML = list.map(c => {
+    const st = standing(c);
+    return `<a class="roster-card" href="#/creator/${c.id}">${faceFor(c, 64)}
+      <div><h3>${esc(c.name)}</h3><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
+      <p class="small"><b>${st.rank.name}</b> · tier ${st.rank.tier} · ${c.questsDone} quests · ${c.rating.toFixed(1)}★</p></div></a>`;
+  }).join("") || `<p class="muted">No creators match.</p>`;
+  $("#rosterCount").textContent = `${list.length} creator${list.length === 1 ? "" : "s"}`;
 }
 
 /* ---------- Plan a quest (businesses only) ---------- */
-function pagePlan() {
+const LIMITS = { title: 70, line: 150, lines: 10, bonusKind: 80, lootItem: 80, other: 40, custom: 2000, reason: 200 };
+function pagePlan(params) {
   if (!isBiz()) return `
     <div class="wrap page narrow"><div class="card center">
       <h1>Planning quests is for businesses</h1>
@@ -516,64 +745,99 @@ function pagePlan() {
       <button class="btn primary" data-switch="business:b1">View as a sample business</button>
     </div></div>`;
   const biz = findBiz(viewAs.id);
+  const editId = params.get("edit");
+  const e = editId ? findQuest(editId) : null;
+  if (editId && (!e || !ownsQuest(e))) return notFound();
+  const v = e || {
+    title: "Weekend Tasting Feature", category: "wine", alcohol: true, tier: "", openToRising: false,
+    platforms: [{ p: "instagram", min: 3000 }], platformMode: "all", minEngagement: 40, niches: ["wine", "lifestyle"], otherNiche: "",
+    deliverables: ["1 Instagram Reel (30–60s)", "3 story frames on visit day"],
+    checklist: ["Show the tasting room", "Say the business name in the first 5 seconds", "#ad or Paid Partnership label"],
+    revisions: 2, deadline: { type: "days", days: 21 }, slots: 3, usage: "repost90", liveDays: 90, ongoing: false,
+    pay: { model: "both", base: 200, bonus: { kind: "Sales (unique code)", perUnit: 20, cap: 200 } },
+    loot: { item: "Tasting for two", value: 80 }, customTerms: ""
+  };
+  const plat = k => v.platforms.find(p => p.p === k);
+  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
   return `
   <div class="wrap page">
-    <div class="page-head"><h1>Plan a quest</h1><p class="greet">Posting as <b>${esc(biz.name)}</b>. Plain-language terms; creators see the quest version.</p></div>
+    <div class="page-head"><h1>${e ? "Edit quest" : "Plan a quest"}</h1><p class="greet">Posting as <b>${esc(biz.name)}</b>. Next step: a full preview you can share before anything goes live.</p></div>
     <div class="live-mini" id="liveMini" aria-hidden="true"></div>
     <div class="detail">
-      <form id="planForm" class="card form" novalidate>
+      <form id="planForm" class="card form" novalidate data-edit="${e ? e.id : ""}">
         <h2><span class="step">1</span> The quest</h2>
-        <label>Title <input name="title" required value="Weekend Tasting Feature"></label>
-        <label>Category <select name="category">${Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
-        <label class="inline"><input type="checkbox" name="alcohol" checked> Involves alcohol (21+ creators, mostly 21+ audience)</label>
+        <label>Title <input name="title" required data-max="${LIMITS.title}" value="${esc(v.title)}"></label>
+        <label>Category <select name="category">${Object.entries(CATEGORIES).map(([k, l]) => `<option value="${k}" ${v.category === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="inline"><input type="checkbox" name="alcohol" ${v.alcohol ? "checked" : ""}> Involves alcohol (21+ creators, mostly 21+ audience)</label>
 
         <h2><span class="step">2</span> Who can take it</h2>
-        <label>Minimum creator rank <select name="minRank">${RANKS.map(r => `<option value="${r}" ${r === "D" ? "selected" : ""}>${r}-Rank ${RANK_TITLES[r]}</option>`).join("")}</select></label>
         <fieldset>
           <legend>Platforms and minimum followers</legend>
-          ${Object.entries(PLATFORMS).map(([k, v]) => `
-            <div class="plat-row"><label class="inline"><input type="checkbox" name="plat_${k}" ${k === "instagram" ? "checked" : ""}> ${v}</label>
-            <input type="number" inputmode="numeric" name="min_${k}" value="${k === "instagram" ? 3000 : 1000}" min="0" step="100" aria-label="${v} minimum followers"></div>`).join("")}
-          <label>Creators need <select name="platformMode"><option value="all">all checked platforms</option><option value="any">any one of them</option></select></label>
+          ${Object.entries(PLATFORMS).map(([k, n]) => `
+            <div class="plat-row"><label class="inline"><input type="checkbox" name="plat_${k}" ${plat(k) ? "checked" : ""}> ${n}</label>
+            <input type="number" inputmode="numeric" name="min_${k}" value="${plat(k) ? plat(k).min : 1000}" min="0" step="100" aria-label="${n} minimum followers"></div>`).join("")}
+          <label>Creators need <select name="platformMode"><option value="all" ${v.platformMode !== "any" ? "selected" : ""}>all checked platforms</option><option value="any" ${v.platformMode === "any" ? "selected" : ""}>any one of them</option></select></label>
         </fieldset>
-        <label>Minimum engagement, compared with similar-size accounts: <output id="engOut">40th</output> percentile
-          <input type="range" name="minEngagement" min="0" max="90" step="5" value="40"></label>
+        <label>Minimum engagement ${info("engagement")}: <output id="engOut"></output> percentile
+          <input type="range" name="minEngagement" min="0" max="90" step="5" value="${v.minEngagement}"></label>
         <fieldset>
           <legend>Content fit</legend>
-          <div class="checkrow">${["food", "wine", "lifestyle", "travel", "outdoors", "wellness", "luxury"].map(n => `<label class="inline"><input type="checkbox" name="niche" value="${n}" ${["wine", "lifestyle"].includes(n) ? "checked" : ""}> ${n}</label>`).join("")}</div>
+          <div class="checkrow">${NICHES.map(n => `<label class="inline"><input type="checkbox" name="niche" value="${n}" ${v.niches.includes(n) ? "checked" : ""}> ${n}</label>`).join("")}
+            <label class="inline"><input type="checkbox" name="otherOn" ${v.otherNiche ? "checked" : ""}> Other</label></div>
+          <label class="other-field">Other content fit <input name="otherNiche" data-max="${LIMITS.other}" value="${esc(v.otherNiche || "")}" ${v.otherNiche ? "" : "disabled"} placeholder="e.g. pets, books"></label>
         </fieldset>
 
         <h2><span class="step">3</span> Deliverables and approval</h2>
-        <label>Deliverables (one per line)<textarea name="deliverables" rows="3">1 Instagram Reel (30–60s)
-3 story frames on visit day</textarea></label>
-        <label>Approval checklist (one per line)<textarea name="checklist" rows="4">Show the tasting room
-Say the business name in the first 5 seconds
-#ad or Paid Partnership label</textarea></label>
+        <label>Deliverables (one per line) <textarea name="deliverables" rows="3" data-lines="${LIMITS.lines}" data-linemax="${LIMITS.line}">${esc(v.deliverables.join("\n"))}</textarea></label>
+        <label>Approval checklist (one per line) ${info("checklist")} <textarea name="checklist" rows="4" data-lines="${LIMITS.lines}" data-linemax="${LIMITS.line}">${esc(v.checklist.join("\n"))}</textarea></label>
+        <fieldset>
+          <legend>Deadline ${info("deadline")}</legend>
+          <div class="deadline-row"><label class="inline"><input type="radio" name="deadlineType" value="days" ${v.deadline.type === "days" ? "checked" : ""}> Within</label>
+            <input type="number" inputmode="numeric" name="deadlineDays" value="${v.deadline.days || 21}" min="3" max="180" aria-label="Days after signing"><span>days of signing</span></div>
+          <div class="deadline-row"><label class="inline"><input type="radio" name="deadlineType" value="date" ${v.deadline.type === "date" ? "checked" : ""}> By a fixed date</label>
+            <input type="date" name="deadlineDate" min="${tomorrow}" value="${v.deadline.date || ""}" aria-label="Deadline date"></div>
+        </fieldset>
         <div class="row3">
-          <label>Revision rounds <input type="number" inputmode="numeric" name="revisions" value="2" min="0" max="5"></label>
-          <label>Days to deliver <input type="number" inputmode="numeric" name="deadlineDays" value="21" min="3"></label>
-          <label>Creator slots <input type="number" inputmode="numeric" name="slots" value="3" min="1" max="50"></label>
+          <label>Revision rounds ${info("revisions")} <input type="number" inputmode="numeric" name="revisions" value="${v.revisions}" min="0" max="5"></label>
+          <label>Creator slots ${info("slots")} <input type="number" inputmode="numeric" name="slots" value="${v.slots}" min="1" max="50"></label>
         </div>
-        <label>Usage rights <select name="usage">${Object.entries(USAGE_RIGHTS).map(([k, v]) => `<option value="${k}" ${k === "repost90" ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-        <label>Post must stay live (days) <input type="number" inputmode="numeric" name="liveDays" value="60" min="7"></label>
+        <label>Usage rights ${info("usage")} <select name="usage">${Object.entries(USAGE_RIGHTS).map(([k, l]) => `<option value="${k}" ${v.usage === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <fieldset>
+          <legend>Post stays live ${info("live")}</legend>
+          <select name="liveDays" aria-label="Minimum time live" ${v.ongoing ? "disabled" : ""}>${Object.entries(LIVE_OPTIONS).map(([k, l]) => `<option value="${k}" ${+k === v.liveDays ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <label class="inline"><input type="checkbox" name="ongoing" ${v.ongoing ? "checked" : ""}> Ongoing: stays live until both sides agree otherwise</label>
+        </fieldset>
 
         <h2><span class="step">4</span> Payment ${aka("Bounty")}</h2>
         <div class="checkrow" role="radiogroup" aria-label="Pay model">
-          <label class="inline"><input type="radio" name="model" value="deliverable"> Per deliverable</label>
-          <label class="inline"><input type="radio" name="model" value="result"> Per result</label>
-          <label class="inline"><input type="radio" name="model" value="both" checked> Both</label>
+          ${[["deliverable", "Per deliverable"], ["result", "Per result"], ["both", "Both"]].map(([k, l]) => `<label class="inline"><input type="radio" name="model" value="${k}" ${v.pay.model === k ? "checked" : ""}> ${l}</label>`).join("")}
         </div>
-        <label>Base payment per creator ($) <input type="number" inputmode="numeric" name="base" value="200" min="0" step="25"></label>
+        <label>Base payment per creator ($) <input type="number" inputmode="numeric" name="base" value="${v.pay.base}" min="0" step="25"></label>
         <div class="row3">
-          <label>Performance bonus for <input name="bonusKind" value="Sales (unique code)"></label>
-          <label>$ per result <input type="number" inputmode="numeric" name="perUnit" value="20" min="0"></label>
-          <label>Bonus cap per creator ($) <input type="number" inputmode="numeric" name="cap" value="200" min="0" step="25"></label>
+          <label>Performance bonus for ${info("bonus")} <input name="bonusKind" data-max="${LIMITS.bonusKind}" value="${esc(v.pay.bonus ? v.pay.bonus.kind : "Sales (unique code)")}"></label>
+          <label>$ per result <input type="number" inputmode="numeric" name="perUnit" value="${v.pay.bonus ? v.pay.bonus.perUnit : 20}" min="0"></label>
+          <label>Bonus cap per creator ($) <input type="number" inputmode="numeric" name="cap" value="${v.pay.bonus ? v.pay.bonus.cap : 200}" min="0" step="25"></label>
         </div>
         <div class="row3">
-          <label>Product or store credit ${aka("Loot")} <input name="lootItem" value="Tasting for two"></label>
-          <label>Retail value ($) <input type="number" inputmode="numeric" name="lootValue" value="80" min="0"></label>
+          <label>Product or store credit ${info("loot")} <input name="lootItem" data-max="${LIMITS.lootItem}" value="${esc(v.loot.item || "")}"></label>
+          <label>Retail value ($) <input type="number" inputmode="numeric" name="lootValue" value="${v.loot.value || 0}" min="0"></label>
         </div>
-        <button class="btn primary lg" type="submit">Post quest (demo)</button>
+
+        <h2><span class="step">5</span> Quest tier ${info("tier")}</h2>
+        <div class="suggest" id="tierSuggest"></div>
+        <label>Tier <select name="tier">${TIERS.map(t => `<option value="${t}">${t === "S+" ? "S+ (invite-only, Elites)" : "Tier " + t + " · " + (RANKS.find(r => r.tier === t) || {}).name + "s"}</option>`).join("")}</select></label>
+        <label class="override-field" hidden>Why a different tier? (needed when moving more than one tier) <input name="tierReason" data-max="${LIMITS.reason}" value="${esc(v.tierReason || "")}"></label>
+        <label class="inline"><input type="checkbox" name="openToRising" ${v.openToRising ? "checked" : ""}> Open to rising talent ${info("rising")}</label>
+
+        <h2><span class="step">6</span> Agreement</h2>
+        <p class="small">Every quest uses the standard agreement. <button type="button" class="linkbtn" data-toggle="#stdAgreement">Preview the standard agreement</button></p>
+        <div id="stdAgreement" class="std-agree" hidden></div>
+        <label>Custom terms (optional) ${info("custom")} <textarea name="customTerms" rows="4" data-max="${LIMITS.custom}" placeholder="e.g. visiting hours, parking, brand words to avoid">${esc(v.customTerms || "")}</textarea></label>
+
+        <div class="form-actions">
+          <button class="btn lg" type="submit" data-save="draft">Save draft</button>
+          <button class="btn primary lg" type="submit" data-save="review">Preview &amp; review →</button>
+        </div>
       </form>
       <aside class="side"><div class="card sticky" id="livePanel"></div></aside>
     </div>
@@ -587,115 +851,184 @@ function readForm(form) {
   const lines = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean);
   return {
     title: String(f.get("title") || "").trim() || "Untitled quest",
-    category: f.get("category"), alcohol: !!f.get("alcohol"), minRank: f.get("minRank"),
+    category: f.get("category"), alcohol: !!f.get("alcohol"),
+    tier: f.get("tier"), tierReason: f.get("tierReason") || "", openToRising: !!f.get("openToRising"),
     platforms, platformMode: f.get("platformMode"), minEngagement: +f.get("minEngagement"),
-    niches: f.getAll("niche"), deliverables: lines(f.get("deliverables")), checklist: lines(f.get("checklist")),
-    revisions: +f.get("revisions"), deadlineDays: +f.get("deadlineDays"), slots: Math.max(1, +f.get("slots") || 1),
-    usage: f.get("usage"), liveDays: +f.get("liveDays"),
+    niches: f.getAll("niche"), otherNiche: f.get("otherOn") ? String(f.get("otherNiche") || "").trim() : "",
+    deliverables: lines(f.get("deliverables")), checklist: lines(f.get("checklist")),
+    deadline: f.get("deadlineType") === "date" ? { type: "date", date: f.get("deadlineDate") } : { type: "days", days: +f.get("deadlineDays") || 21 },
+    revisions: +f.get("revisions"), slots: Math.max(1, +f.get("slots") || 1),
+    usage: f.get("usage"), ongoing: !!f.get("ongoing"), liveDays: +(f.get("liveDays") || form.liveDays.value),
     pay: {
       model,
       base: model === "result" ? 0 : +f.get("base") || 0,
       bonus: model === "deliverable" ? null : { kind: f.get("bonusKind") || "Results", perUnit: +f.get("perUnit") || 0, cap: +f.get("cap") || 0 }
     },
-    loot: { item: f.get("lootItem"), value: +f.get("lootValue") || 0 }
+    loot: { item: String(f.get("lootItem") || "").trim(), value: +f.get("lootValue") || 0 },
+    customTerms: String(f.get("customTerms") || "").trim()
   };
 }
 
-function updateLivePanel() {
+let tierTouched = false;
+function updatePlan(first) {
   const form = $("#planForm");
   if (!form) return;
+  // dependent fields
+  form.otherNiche.disabled = !form.otherOn.checked;
+  form.liveDays.disabled = form.ongoing.checked;
+  form.deadlineDays.disabled = form.deadlineType.value !== "days";
+  form.deadlineDate.disabled = form.deadlineType.value !== "date";
+  $("#engOut").textContent = ordinal(+form.minEngagement.value);
+  const sugg = suggestTier(readForm(form));
+  if (first) { const ed = findQuest(form.dataset.edit); form.tier.value = ed ? ed.tier : sugg.tier; tierTouched = !!ed; }
+  else if (!tierTouched) form.tier.value = sugg.tier;
   const q = readForm(form);
-  $("#engOut").textContent = ordinal(q.minEngagement);
+  const gap = Math.abs(tierIdx(q.tier) - tierIdx(sugg.tier));
+  $(".override-field").hidden = !(gap > 1 && q.tier !== "S+");
+  $("#tierSuggest").innerHTML = `<p><b>Suggested: ${tierBadge(sugg.tier)} Tier ${sugg.tier}</b> <span class="muted small">(score ${sugg.score})</span></p>
+    <ul class="reasons">${sugg.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
+    ${q.tier !== sugg.tier ? `<p class="small">You chose Tier ${q.tier}. <button type="button" class="linkbtn" data-use-suggested="${sugg.tier}">Use the suggestion</button></p>` : ""}`;
+  // warnings
   const warnings = [];
+  ["deliverables", "checklist"].forEach(n => {
+    const ls = q[n];
+    if (ls.length > LIMITS.lines) warnings.push(`${n === "checklist" ? "Checklist" : "Deliverables"}: keep it to ${LIMITS.lines} lines.`);
+    if (ls.some(l => l.length > LIMITS.line)) warnings.push(`${n === "checklist" ? "Checklist" : "Deliverables"}: each line must be ${LIMITS.line} characters or fewer.`);
+  });
   if (!q.platforms.length) warnings.push("Pick at least one platform.");
-  if (!q.niches.length) warnings.push("Pick at least one content fit.");
+  if (!q.niches.length && !q.otherNiche) warnings.push("Pick at least one content fit.");
   if (!q.checklist.length) warnings.push("Add a checklist item so approval is clear for both sides.");
-  if (!q.checklist.some(x => /#ad|paid partnership/i.test(x))) warnings.push("Add an #ad or Paid Partnership item. Disclosure is required for sponsored posts.");
-  const n = q.platforms.length && q.niches.length ? countQualified(q) : 0;
-  if (n === 0) warnings.push("No creators qualify. Lower the rank, followers or engagement requirement.");
-  else if (n < q.slots) warnings.push(`Only ${n} creator${n > 1 ? "s" : ""} qualify for ${q.slots} slots. Consider loosening requirements.`);
-  const floor = PAY_FLOOR[q.minRank];
-  if (q.pay.base + (q.loot.value || 0) < floor) warnings.push(`${q.minRank}-Rank quests usually offer at least ${money(floor)} in base payment plus product (example floor). Strict requirements with low pay attract few applicants.`);
-  const tone = n === 0 ? "bad" : n < q.slots * 3 ? "warn" : "good";
+  if (!q.checklist.some(x => /#ad|paid partnership|disclos/i.test(x))) warnings.push("Add an #ad or Paid Partnership item. Disclosure is required for sponsored posts.");
+  if (q.deadline.type === "date" && !q.deadline.date) warnings.push("Pick a deadline date.");
+  if (gap > 1 && q.tier !== "S+" && !q.tierReason) warnings.push(`Tier ${q.tier} is more than one tier from the suggestion (${sugg.tier}). Add a reason.`);
+  const qa = q.platforms.length ? qualified(q) : { total: 0, home: 0, step: 0, stretch: 0 };
+  if (q.tier === "S+") warnings.push("S+ is invite-only: you'll choose Elites to invite after posting.");
+  else if (qa.total === 0) warnings.push("No creators qualify. Lower the tier, followers or engagement requirement.");
+  else if (qa.total < q.slots) warnings.push(`Only ${qa.total} creator${qa.total > 1 ? "s" : ""} qualify for ${q.slots} slots.`);
+  if (q.pay.base + q.loot.value < PAY_FLOOR[q.tier]) warnings.push(`Tier ${q.tier} quests usually offer at least ${money(PAY_FLOOR[q.tier])} in base payment plus product (example floor).`);
+  const tone = qa.total === 0 ? "bad" : qa.total < q.slots * 3 ? "warn" : "good";
   $("#livePanel").innerHTML = `
     <h2>Live check</h2>
-    <p class="big-number ${tone}">${n}<small> of ${poolSize()} demo creators qualify</small></p>
+    <p class="big-number ${tone}">${qa.total}<small> of ${poolSize()} demo creators qualify<br>${qa.home} home rank · ${qa.step} step-down${q.openToRising ? ` · ${qa.stretch} stretch` : ""}</small></p>
     <dl class="facts compact">
-      <dt>You'd fund now</dt><dd><b>${money(escrowFor(q))}</b><br><small class="muted">base${q.pay.bonus ? " + bonus cap" : ""} × ${q.slots} slots, held until approval</small></dd>
+      <dt>Tier</dt><dd>${tierBadge(q.tier)} ${q.tier === sugg.tier ? "matches the suggestion" : `suggested ${sugg.tier}`}</dd>
+      <dt>You'd fund at signing</dt><dd><b>${money(fundFor(q))}</b><br><small class="muted">base${q.pay.bonus ? " + bonus cap" : ""} × ${q.slots} slots, held until approval</small></dd>
       ${q.loot.item ? `<dt>Product you provide</dt><dd>${esc(q.loot.item)} × ${q.slots} (${money(q.loot.value)} each)</dd>` : ""}
     </dl>
     ${warnings.length ? `<ul class="warnings">${warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : `<p class="pill ok">Looks balanced</p>`}`;
-  $("#liveMini").innerHTML = `<span class="lm-num ${tone}">${n}</span> qualify · <b>${money(escrowFor(q))}</b> to fund${warnings.length ? ` · <span class="lm-warn">${warnings.length} tip${warnings.length > 1 ? "s" : ""}</span>` : ""}`;
+  $("#liveMini").innerHTML = `${tierBadge(q.tier)} <span class="lm-num ${tone}">${qa.total}</span> qualify · <b>${money(fundFor(q))}</b>${warnings.length ? ` · <span class="lm-warn">${warnings.length} tip${warnings.length > 1 ? "s" : ""}</span>` : ""}`;
+  const std = $("#stdAgreement");
+  if (!std.hidden) std.innerHTML = agreementHTML(Object.assign({ businessId: viewAs.id }, q));
+  updateCounters();
+  return warnings;
 }
 
-/* ---------- Quest tracker ---------- */
-const STEPS = [["Applied", ""], ["Accepted", ""], ["Signed and funded", "Sealed"], ["Draft in review", ""], ["Approved", ""], ["Live", ""], ["Paid", ""]];
-
-function pageTracker(qid) {
-  const q = findQuest(qid);
-  const c = me();
+/* ---------- Preview, share, schedule ---------- */
+function pagePreview(id) {
+  const q = findQuest(id);
   if (!q) return notFound();
-  const back = `<a class="back" href="#/quest/${qid}">← ${esc(q.title)}</a>`;
-  if (!c) return `<div class="wrap page narrow">${back}<div class="card"><p>Switch “Viewing as” to a creator to follow a quest from their side.</p></div></div>`;
-  const key = q.id + ":" + c.id;
-  const t = trackers[key];
-  if (!t) return `<div class="wrap page narrow">${back}<div class="card"><p>${esc(c.name)} hasn't accepted this quest yet.</p></div></div>`;
-  const step = t.step;
-  const btn = (act, label, who, cls = "") => `<button class="btn ${cls}" data-act="${act}">${label} <small>(as ${who})</small></button>`;
-  let actions = "";
-  if (!t.killed) {
-    if (step === 0) actions = btn("accept", "Accept creator", "business", "primary");
-    else if (step === 1) actions = btn("fund", `Sign and fund ${money(q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0))}`, "business", "primary");
-    else if (step === 2) actions = btn("draft", "Submit private draft", "creator", "primary");
-    else if (step === 3) actions = btn("approve", "Approve draft", "business", "primary") +
-      (t.revisionsUsed < q.revisions ? btn("revise", `Request revision (${q.revisions - t.revisionsUsed} left)`, "business")
-                                     : btn("kill", "Reject (kill fee applies)", "business", "danger"));
-    else if (step === 4) actions = btn("post", "Mark as posted", "creator", "primary");
-    else if (step === 5) actions = btn("pay", "Release payment", "platform", "primary");
-  }
+  const own = ownsQuest(q);
+  const when = new Date(Date.now() + 864e5); when.setHours(9, 0, 0, 0);
+  const local = new Date(when - when.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  const stage = { draft: "Draft", review: "Ready for review", scheduled: "Scheduled", live: "Live" }[q.status];
+  return `
+  <div class="wrap page">
+    <div class="preview-bar">
+      <div><span class="pill">${stage}</span> ${q.status === "scheduled" ? `<span class="muted small">Goes live ${fmtDateTime(q.scheduledAt)}</span>` : ""} ${info("stages")}</div>
+      <div class="preview-actions">
+        ${shareBlock(pageURL("#/preview/" + q.id), "Review this quest draft: " + q.title)}
+        ${own && q.status !== "live" ? `<a class="btn small" href="#/plan?edit=${q.id}">Edit</a>` : ""}
+      </div>
+    </div>
+    <p class="muted small">This is exactly what creators will see. Share the link with your team before it goes live.</p>
+    <div class="detail">
+      <div class="preview-frame">
+        <div class="qc-top">${tierBadge(q.tier, "lg")}<span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+ only</span>` : ""}</div>
+        <h1 class="detail-title">${esc(q.title)}</h1>
+        <p class="byline">${esc(bizOf(q).name)}</p>
+        ${questBody(q)}
+        <div class="card"><h2>Full agreement</h2>${agreementHTML(q)}</div>
+      </div>
+      <aside class="side">
+        ${own ? `<div class="card sticky">
+          <h2>${q.status === "scheduled" ? "Scheduled" : "Ready to go live?"}</h2>
+          <form id="scheduleForm" class="form">
+            <label>${q.status === "scheduled" ? "Change the date" : "Schedule for"} <input type="datetime-local" name="when" value="${q.scheduledAt ? new Date(new Date(q.scheduledAt) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : local}" required></label>
+            <button class="btn primary block" type="submit">${q.status === "scheduled" ? "Update schedule" : "Schedule"}</button>
+          </form>
+          <button class="btn block" data-publish="${q.id}">Publish now</button>
+          <p class="muted small">Scheduling is the default, so there's one more chance to catch mistakes.</p>
+        </div>` : `<div class="card"><p class="muted">Preview shared by ${esc(bizOf(q).name)}. Only they can publish it.</p></div>`}
+      </aside>
+    </div>
+  </div>`;
+}
+
+/* ---------- Quest workroom (drafts, review, messages) ---------- */
+const STEPS = [["Signed & applied", ""], ["Accepted", ""], ["Funded", "Sealed"], ["Draft in review", ""], ["Approved", ""], ["Posted", ""], ["Paid", ""]];
+function pageWorkroom(qid, cid) {
+  const q = findQuest(qid), c = creator(cid);
+  if (!q || !c) return notFound();
+  const t = trackers[qid + ":" + cid];
+  const isCreator = viewAs.type === "creator" && viewAs.id === cid, isOwner = ownsQuest(q);
+  if (!t || (!isCreator && !isOwner)) return `<div class="wrap page narrow"><div class="card"><p>This workroom is private to ${esc(c.name)} and ${esc(bizOf(q).name)}.</p><button class="btn" data-switch="creator:${cid}">View as ${esc(c.name)}</button> <button class="btn" data-switch="business:${q.businessId}">View as ${esc(bizOf(q).name)}</button></div></div>`;
+  const b = bizOf(q), step = t.step;
+  const wait = (who, sw) => `<p class="muted">Waiting on ${esc(who)}. <button class="linkbtn" data-switch="${sw}">Switch to ${esc(who)}</button></p>`;
+  let panel = "";
+  if (t.killed) panel = `<div class="card notice">Rejected after all revision rounds. Kill fee of ${money(Math.round(q.pay.base * 0.3))} paid to the creator, who keeps the content.</div>`;
+  else if (step === 0) panel = isOwner ? `<button class="btn primary" data-act="accept">Accept ${esc(c.name.split(" ")[0])}</button>` : wait(b.name, "business:" + q.businessId);
+  else if (step === 1) panel = isOwner ? `<button class="btn primary" data-act="fund">Sign &amp; fund ${money(q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0))}</button>` : wait(b.name, "business:" + q.businessId);
+  else if (step === 2) panel = isCreator ? `
+    <form class="card form" id="draftForm">
+      <h2>Submit your draft</h2>
+      ${t.revisionNote ? `<div class="notice-soft"><b>Revision requested:</b> ${esc(t.revisionNote)}</div>` : ""}
+      <label>Upload files <input type="file" name="files" multiple accept="image/*,video/*"></label>
+      <label>Or a private link (unlisted video, Drive or Dropbox) <input type="url" name="link" placeholder="https://" maxlength="300"></label>
+      <label>Note to the business <textarea name="note" rows="2" data-max="500"></textarea></label>
+      <button class="btn primary" type="submit">Submit for review</button>
+      <p class="muted small">Demo: files stay in your browser and aren't uploaded anywhere.</p>
+    </form>` : wait(c.name, "creator:" + cid);
+  else if (step === 3) panel = isOwner ? `
+    <form class="card form" id="reviewForm">
+      <h2>Review the draft</h2>
+      ${draftView(t.draft)}
+      <fieldset><legend>Checklist: tick each item the draft meets</legend>
+        ${q.checklist.map((x, i) => `<label class="inline-check"><input type="checkbox" name="ck" value="${i}" checked> ${esc(x)}</label>`).join("")}
+      </fieldset>
+      <label>Comments <textarea name="comment" rows="2" data-max="500"></textarea></label>
+      <label>Rate this creator <select name="rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${"★".repeat(n)} ${n}</option>`).join("")}</select></label>
+      <div class="form-actions">
+        <button class="btn primary" type="submit" data-review="approve">Approve</button>
+        ${t.revisionsUsed < q.revisions ? `<button class="btn" type="submit" data-review="revise">Request revision (${q.revisions - t.revisionsUsed} left)</button>` : `<button class="btn danger" type="submit" data-review="kill">Reject (kill fee applies)</button>`}
+      </div>
+      <p class="muted small">Revision requests must untick at least one checklist item. Drafts approve automatically after 5 days without a reply.</p>
+    </form>` : `${draftView(t.draft)}${wait(b.name, "business:" + q.businessId)}`;
+  else if (step === 4) panel = isCreator ? `<form class="card form" id="postedForm"><h2>Approved! Post it</h2><label>Link to the live post <input type="url" name="url" placeholder="https://" maxlength="300" required></label><button class="btn primary">Mark as posted</button></form>` : wait(c.name, "creator:" + cid);
+  else if (step === 5) panel = `<button class="btn primary" data-act="pay">Release payment <small>(automatic in the real app)</small></button>`;
+  const pending = (t.revisions || []).filter(r => r.status === "pending");
   return `
   <div class="wrap page narrow">
-    ${back}
-    <h1>Quest tracker</h1>
-    <p class="muted">${esc(c.name)} × ${esc(bizOf(q).name)}</p>
+    <a class="back" href="#/quest/${qid}">← ${esc(q.title)}</a>
+    <h1>Quest workroom</h1>
+    <p class="muted">${esc(c.name)} × ${esc(b.name)} · ${tierBadge(q.tier)} ${t.kind === "step-down" ? "Step-down quest" : t.kind === "stretch" ? "Stretch quest" : "Home-tier quest"} · Private to both sides</p>
     <ol class="tracker">${STEPS.map(([s, f], i) => `<li class="${t.killed ? (i <= step ? "done" : "") : i < step ? "done" : i === step ? "now" : ""}" ${i === step && !t.killed ? 'aria-current="step"' : ""}>${s}${f ? aka(f) : ""}</li>`).join("")}</ol>
-    ${t.killed ? `<div class="card notice">Rejected after all revision rounds. Kill fee of ${money(Math.round(q.pay.base * 0.3))} paid to the creator. The creator keeps the content; the business may not use it.</div>` : ""}
-    ${step === 3 && !t.killed ? `<p class="muted small">If the business doesn't respond within 5 days, the draft is approved automatically. Rejections must cite a checklist item.</p>` : ""}
-    <div class="actions">${actions}</div>
+    ${pending.map((r, i) => `<div class="card notice-soft"><h3>Post-acceptance revision proposed</h3><p>${esc(r.text)}</p>${isCreator ? `<button class="btn primary small" data-rev="accept">Accept change</button> <button class="btn small" data-rev="decline">Decline (keep original terms)</button>` : `<p class="muted small">Waiting for ${esc(c.name.split(" ")[0])} to respond.</p>`}</div>`).join("")}
+    <div class="actions">${panel}</div>
+    <div class="card">
+      <h2>Messages</h2>
+      <ul class="thread">${(t.messages || []).map(m => `<li class="${m.role === viewAs.type ? "mine" : ""}"><b>${esc(m.from)}</b><span>${esc(m.text)}</span></li>`).join("") || `<li class="muted">No messages yet. Messages stay with this quest, so both sides have a record.</li>`}</ul>
+      <form id="msgForm" class="msg-form"><label class="sr" for="msgText">Message</label><input id="msgText" name="text" maxlength="500" placeholder="Write a message…" required><button class="btn small primary">Send</button></form>
+    </div>
     <div class="card"><h2>Activity</h2><ul class="log">${t.log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>
     <button class="btn small ghost" data-act="reset">Reset this demo quest</button>
   </div>`;
 }
-
-function trackerAction(qid, act) {
-  const q = findQuest(qid), c = me();
-  const key = q.id + ":" + c.id;
-  const t = trackers[key];
-  const b = bizOf(q).name, first = c.name.split(" ")[0];
-  const steps = {
-    accept: () => { t.step = 1; t.log.push(`${b} accepted ${first}.`); },
-    fund: () => { t.step = 2; t.log.push(`${b} signed and funded the agreement. Sealed. ${first} can start.`); },
-    draft: () => { t.step = 3; t.log.push(`${first} submitted a private draft.`); },
-    revise: () => { t.revisionsUsed++; t.step = 2; t.log.push(`${b} requested revision ${t.revisionsUsed} of ${q.revisions}, citing a checklist item.`); },
-    approve: () => { t.step = 4; t.log.push(`${b} approved the draft.`); },
-    kill: () => { t.killed = true; t.log.push(`${b} rejected after all revisions. Kill fee paid; creator keeps the content.`); },
-    post: () => { t.step = 5; t.log.push(`${first} posted. It must stay live ${q.liveDays} days.`); },
-    pay: () => {
-      t.step = 6;
-      const xp = 40 + rankIdx(q.minRank) * 40, coins = 10 + rankIdx(q.minRank) * 15;
-      t.log.push(`Payment of ${money(q.pay.base)} released. ${first} earned ${xp} XP and ${coins} Guild Coins.`);
-      const cur = creator(c.id);
-      const before = rankOf(cur.xp);
-      saveCreator(c.id, { xp: cur.xp + xp, coins: cur.coins + coins, questsDone: cur.questsDone + 1 });
-      const after = rankOf(cur.xp + xp);
-      toast(after !== before ? `Rank up! ${first} is now ${after}-Rank ${RANK_TITLES[after]}.` : `+${xp} XP · +${coins} Guild Coins`);
-      fillViewAs();
-    },
-    reset: () => { delete trackers[key]; }
-  };
-  steps[act]();
-  store.set("trackers", trackers);
-  if (act === "reset") location.hash = "#/quest/" + qid; else render(true);
+function draftView(d) {
+  if (!d) return "";
+  return `<div class="draft-view"><h3>Submitted draft</h3>
+    ${(d.files || []).map(f => f.url && f.type.startsWith("image/") ? `<img src="${f.url}" alt="${esc(f.name)}">` : f.url && f.type.startsWith("video/") ? `<video src="${f.url}" controls></video>` : `<p>📎 ${esc(f.name)}</p>`).join("")}
+    ${d.link ? `<p>🔗 <a href="${esc(d.link)}" target="_blank" rel="noopener">${esc(d.link)}</a></p>` : ""}
+    ${d.note ? `<p><b>Note:</b> ${esc(d.note)}</p>` : ""}</div>`;
 }
 
 /* ---------- Plans ---------- */
@@ -708,8 +1041,7 @@ function plansGrid() {
   return `<div class="plans">${plans.map(p => `
     <div class="plan ${p.featured ? "featured" : ""}">
       ${p.featured ? `<span class="plan-flag">Most popular (expected)</span>` : ""}
-      <h3>${p.name}</h3>
-      <p class="price">${p.price}</p>
+      <h3>${p.name}</h3><p class="price">${p.price}</p>
       <ul class="ticks">${p.items.map(x => `<li>${x}</li>`).join("")}</ul>
       <a class="btn ${p.featured ? "primary" : ""} block" href="${p.name === "Enterprise" ? "#/guide" : "#/plan"}">${p.name === "Enterprise" ? "Contact us" : "Start with " + p.name}</a>
     </div>`).join("")}</div>
@@ -722,28 +1054,49 @@ function pageGuide() {
   return `
   <div class="wrap page narrow">
     <div class="page-head"><h1>Guide</h1><p class="greet">Draft help pages for businesses and creators.</p></div>
-    <div class="card">
-      <h2>For businesses</h2>
-      <h3>Verification</h3><p>Verify your business registration and the owner's identity. Alcohol businesses also verify their license.</p>
-      <h3>Planning a quest</h3><p>The form shows how many creators qualify while you set requirements, and warns you if pay is low for the rank you ask for.</p>
-      <h3>Approvals and disputes</h3><p>You approve a private draft before it goes live. Rejections must cite your checklist. Drafts approve automatically after 5 days without a reply. Unresolved disputes go to the platform.</p>
-      <h3>Performance bonuses</h3><p>Each creator gets a unique code or link. The bonus is funded up front with a cap, and any unearned amount is refunded after the tracking window.</p>
+    <div class="card" id="xp">
+      <h2>How ranks, tiers and XP work</h2>
+      <div class="rank-table">
+        ${RANKS.map(r => `<div class="rank-row">${rankEmblem(r.id, 40)}<div><b>${r.name}</b> · home tier ${r.tier}<p class="small">${esc(r.desc)}</p>
+          <p class="small muted">${r.quests ? `Needs ${r.quests} quests, ${r.xp.toLocaleString()} XP, satisfaction ${r.sat}+, on time ${r.onTime}%+, and ${r.below.n}+ tier ${r.below.tier} quests.` : "Everyone starts here, unless placed higher."}</p></div></div>`).join("")}
+      </div>
+      <h3>Which quests you can take</h3>
+      <ul>
+        <li><b>Your home tier:</b> always open.</li>
+        <li><b>One tier below (step down):</b> after the home rank's 48-hour head start, for up to 1 in 3 slots, half XP, and at most 2 at a time.</li>
+        <li><b>One tier above (stretch):</b> only on quests open to rising talent, once you're 75% of the way to your next rank. 1.5× XP, one at a time.</li>
+        <li><b>S+:</b> invite-only for Elites.</li>
+      </ul>
+      <h3>Earning XP</h3>
+      <p>XP per quest = tier XP × on-time factor × rating factor × access factor.</p>
+      <ul>
+        <li>Tier XP: D 10, C 25, B 60, A 150, S 400, S+ 800.</li>
+        <li>On time ×1, late ×0.5, missed deadline 0 (and it lowers your on-time rate).</li>
+        <li>Business rating: 5★ ×1.25, 4★ ×1, 3★ ×0.6, 1–2★ ×0.25. Satisfaction score is your median rating × 20; ratings under dispute don't count until resolved.</li>
+        <li>Step down ×0.5, stretch ×1.5.</li>
+      </ul>
+      <h3>Ranking up</h3>
+      <p>XP fills your progress bar, but every gate for the next rank must also be met. Rough pace at one quest a week: Novice in about 6 months, Journeyman in about a year, Captain in about 2 years, Elite in about 6. Elite is meant to be rare.</p>
+      <h3>Placement</h3>
+      <p>Established creators can start higher. <b>Novice:</b> 1,000+ followers, engagement at the 40th percentile or higher, a post a week for 90 days, an account 6+ months old. <b>Journeyman:</b> 10,000+ followers, 60th percentile, 2 posts a week, 12+ months, and 3+ verifiable sponsored posts in the last year. Placement is provisional until your first 5 quests are on time with 4★ or better.</p>
+      <h3>Probation</h3>
+      <p>Ranks never drop. If your on-time rate falls below 80% or your satisfaction score below your rank's minimum, you can take step-down quests only until it recovers.</p>
     </div>
     <div class="card">
-      <h2>For creators ${aka("Adventurers")}</h2>
-      <h3>Ranks</h3><p>Everyone starts at F-Rank Recruit and earns XP by finishing quests on time with good ratings: F Recruit, E Apprentice, D Journeyman, C Adept, B Veteran, A Champion, S Laureate. B-Rank and above can opt in to become Officers, who mentor newer creators.</p>
-      <h3>Verification</h3><p>Connect each social account by signing in to it, which proves you own it. Alcohol quests also need an ID check confirming you're 21+, and audience data showing most of your audience is 21+.</p>
-      <h3>Getting paid</h3><p>Payment is held before you start. If a business rejects your work after all revision rounds, you get a kill fee and keep your content. Product or store credit counts as income at its retail value.</p>
-      <h3>Guild Coins and gear</h3><p>Coins come from finished quests and buy cosmetic gear for your avatar. They have no cash value.</p>
-      <h3>Disclosure</h3><p>Every sponsored post must be clearly labelled (#ad or the platform's Paid Partnership tag).</p>
+      <h2>For businesses</h2>
+      <h3>Quest tiers</h3><p>We suggest a tier from production effort, number of deliverables, follower requirements, usage rights and how long the post stays live, regulated categories, tight deadlines, and pay. You can change it; moving more than one tier asks for a reason.</p>
+      <h3>Stages</h3><p>${esc(INFO.stages)}</p>
+      <h3>Agreements</h3><p>Every quest uses the standard agreement, and you can add custom terms. If custom terms conflict with the standard protections, the standard agreement wins.</p>
+      <h3>Changing a quest</h3><p>Edit freely until someone signs. After that, propose a post-acceptance revision; signed creators must accept it.</p>
+      <h3>Reviewing drafts</h3><p>Creators submit drafts in a private workroom. Approve, or request a revision by unticking checklist items. Drafts approve automatically after 5 days.</p>
     </div>
     <div class="card">
       <h2>House rules (draft)</h2>
-      <p>Not allowed: illegal products, weapons, tobacco and vapes, cannabis/THC/CBD, prescription drugs, adult content, gambling, crypto tokens and "get rich" programs, high-risk lending, counterfeits, fake engagement, hate content and political campaign ads. Extra review: alcohol, supplements, personal finance, dating and telehealth. All members must be 18+.</p>
+      <p>Not allowed: illegal products, weapons, tobacco and vapes, cannabis/THC/CBD, prescription drugs, adult content, gambling, crypto tokens and "get rich" programs, high-risk lending, counterfeits, fake engagement, hate content and political campaign ads. Extra review: alcohol, supplements, personal finance, dating and telehealth. All members must be 18+, and profile photos must not show nudity, violence or drugs.</p>
     </div>
     <div class="card">
       <h2>Accessibility</h2>
-      <p>Use the accessibility button (bottom left) to change text size, turn on high contrast, underline links, add text spacing or reduce motion. The site also works with keyboard navigation and screen readers. Rank badges always show their letter, so colour is never the only cue.</p>
+      <p>Use the accessibility button (bottom left) to change text size, turn on high contrast, underline links, add text spacing or reduce motion. The site works with keyboard navigation and screen readers, and badges always carry text, so colour is never the only cue.</p>
     </div>
   </div>`;
 }
@@ -751,15 +1104,25 @@ function pageGuide() {
 const notFound = () => `<div class="wrap page narrow"><div class="card"><h1>Not found</h1><p><a href="#/board">Back to the Quest Board</a></p></div></div>`;
 
 /* ============================================================
-   6. CHROME: viewing-as switcher, profile buttons, plus buttons
+   9. CHROME: viewing-as switcher, profile buttons, menu status
    ============================================================ */
 function fillViewAs() {
   const html =
     `<optgroup label="Businesses">${BUSINESSES.map(b => `<option value="business:${b.id}">${esc(b.name)}</option>`).join("")}</optgroup>` +
-    `<optgroup label="Creators (adventurers)">${FEATURED_CREATORS.map(c => `<option value="creator:${c.id}">${esc(c.name)} · ${rankOf(creator(c.id).xp)}-Rank</option>`).join("")}</optgroup>`;
+    `<optgroup label="Creators (adventurers)">${FEATURED_CREATORS.map(c => `<option value="creator:${c.id}">${esc(c.name)} · ${standing(creator(c.id)).rank.name}</option>`).join("")}</optgroup>`;
   $$(".viewas-select").forEach(sel => { sel.innerHTML = html; sel.value = viewAs.type + ":" + viewAs.id; });
-  const face = isBiz() ? bizMark(findBiz(viewAs.id)) : avatarSVG(creator(viewAs.id), 40);
+  let face, status;
+  if (isBiz()) {
+    const b = findBiz(viewAs.id);
+    face = bizMark(b);
+    status = `${bizMark(b)}<div><b>${esc(b.name)}</b><small>${esc(b.plan)} plan</small></div>`;
+  } else {
+    const c = creator(viewAs.id), st = standing(c);
+    face = faceFor(c, 40);
+    status = `${rankEmblem(st.rank.id, 30)}<div><b>${st.rank.name}</b><small>${esc(c.name)} · home tier ${st.rank.tier}</small></div>`;
+  }
   $$(".profile-face").forEach(el => { el.innerHTML = face; });
+  $("#menuStatus").innerHTML = status;
   document.body.classList.toggle("is-biz", isBiz());
 }
 function switchView(value, silent) {
@@ -770,61 +1133,161 @@ function switchView(value, silent) {
   if (!silent) toast(`Now viewing as ${type === "business" ? findBiz(id).name : creator(id).name}`);
 }
 
-/* ============================================================
-   7. ROUTER
-   ============================================================ */
-let lastPath = null;
-function render(keepScroll) {
-  const [path, query] = (location.hash.slice(1) || "/").split("?");
-  const params = new URLSearchParams(query || "");
-  const parts = path.split("/").filter(Boolean);
-  if (parts[0] === "me") { location.replace(isBiz() ? `#/business/${viewAs.id}` : `#/creator/${viewAs.id}`); return; }
-  const pages = {
-    undefined: pageHome, board: () => pageBoard(params), quest: () => pageQuest(parts[1]),
-    creator: () => pageCreator(parts[1]), business: () => pageBusiness(parts[1]), creators: pageCreators,
-    plan: pagePlan, tracker: () => pageTracker(parts[1]), plans: pagePlans, guide: pageGuide
-  };
-  const html = (pages[parts[0]] || notFound)();
-  $("#app").innerHTML = html;
-  const section = "#/" + (parts[0] || "");
-  $$(".nav-desktop a, .menu-panel a").forEach(a => {
-    const on = a.getAttribute("href") === section || (section === "#/" && a.getAttribute("href") === "#/");
-    a.classList.toggle("on", on);
-    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+/* Character counters for [data-max] fields and line limits for [data-lines]. */
+function updateCounters() {
+  $$("[data-max]").forEach(el => {
+    el.maxLength = +el.dataset.max;
+    let c = el.nextElementSibling;
+    if (!c || !c.classList.contains("count")) { c = document.createElement("span"); c.className = "count"; c.setAttribute("aria-live", "off"); el.after(c); }
+    c.textContent = `${el.value.length}/${el.dataset.max}`;
   });
-  document.title = (parts[0] ? (parts[0][0].toUpperCase() + parts[0].slice(1)) + " · " : "") + "Guildpost (working name) · Demo v0.02";
-
-  if (parts[0] === "plan" && isBiz()) {
-    const form = $("#planForm");
-    form.addEventListener("input", updateLivePanel);
-    form.addEventListener("change", e => {
-      if (e.target.name === "category") form.alcohol.checked = e.target.value === "wine";
-      updateLivePanel();
-    });
-    form.addEventListener("submit", e => {
-      e.preventDefault();
-      const q = readForm(form);
-      q.id = "u" + Date.now();
-      q.businessId = viewAs.id;
-      q.businessName = findBiz(viewAs.id).name;
-      q.applicants = 0;
-      postedQuests.push(q);
-      store.set("posted", postedQuests);
-      toast("Quest posted to the board (demo)");
-      location.hash = "#/quest/" + q.id;
-    });
-    updateLivePanel();
-  }
-  const changedPage = path !== lastPath;
-  lastPath = path;
-  if (!keepScroll && changedPage) {
-    window.scrollTo(0, 0);
-    if (parts[0]) $("#app").focus({ preventScroll: true });
-  }
+  $$("[data-lines]").forEach(el => {
+    let c = el.nextElementSibling;
+    if (!c || !c.classList.contains("count")) { c = document.createElement("span"); c.className = "count"; el.after(c); }
+    const ls = el.value.split("\n").filter(x => x.trim());
+    const long = ls.filter(l => l.length > +el.dataset.linemax).length;
+    c.textContent = `${ls.length}/${el.dataset.lines} lines · ${el.dataset.linemax} characters each${long ? ` · ${long} too long` : ""}`;
+    c.classList.toggle("over", ls.length > +el.dataset.lines || long > 0);
+  });
 }
 
 /* ============================================================
-   8. FLOATING BUTTONS, MENU, PANELS
+   10. ROUTER
+   ============================================================ */
+let lastPath = null;
+function render(keepScroll) {
+  promoteScheduled();
+  const [path, query] = (location.hash.slice(1) || "/").split("?");
+  const params = new URLSearchParams(query || "");
+  const parts = path.split("/").filter(Boolean);
+  // Old addresses from earlier versions
+  if (parts[0] === "post") { location.replace("#/plan"); return; }
+  if (parts[0] === "tracker") { location.replace(`#/workroom/${parts[1]}/${viewAs.id}`); return; }
+  if (parts[0] === "me") { location.replace(isBiz() ? `#/business/${viewAs.id}` : `#/creator/${viewAs.id}`); return; }
+  const pages = {
+    undefined: pageHome, board: () => pageBoard(params), quest: () => pageQuest(parts[1]),
+    creator: () => pageCreator(parts[1]), business: () => pageBusiness(parts[1]), creators: () => pageCreators(params),
+    plan: () => pagePlan(params), preview: () => pagePreview(parts[1]), workroom: () => pageWorkroom(parts[1], parts[2]),
+    plans: pagePlans, guide: pageGuide
+  };
+  const html = (pages[parts[0]] || notFound)();
+  if (html === "") return;
+  $("#app").innerHTML = html;
+  const section = "#/" + (parts[0] || "");
+  $$(".nav-desktop a, .menu-panel a").forEach(a => {
+    const on = a.getAttribute("href") === section;
+    a.classList.toggle("on", on);
+    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "Guildpost (working name) · Demo v0.03";
+
+  if (parts[0] === "board") { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
+  if (parts[0] === "creators") { renderRosterGrid(); bindToolbar("#rosterTools", "creators", renderRosterGrid); }
+  if (parts[0] === "plan" && isBiz() && $("#planForm")) bindPlanForm();
+  updateCounters();
+  const changed = path !== lastPath;
+  lastPath = path;
+  if (!keepScroll && changed) {
+    window.scrollTo(0, 0);
+    if (parts[0]) $("#app").focus({ preventScroll: true });
+  }
+  if (location.hash.includes("#xp")) document.getElementById("xp")?.scrollIntoView();
+}
+
+/* Search/filter toolbars update the address and the list without a full re-render. */
+function bindToolbar(sel, route, rerender) {
+  const form = $(sel);
+  const apply = () => {
+    const f = new FormData(form), p = new URLSearchParams();
+    for (const [k, v] of f.entries()) if (v && v !== "all" && !(k === "mine" && v !== "on")) p.set(k, k === "mine" ? "1" : v);
+    history.replaceState(null, "", `#/${route}${p.toString() ? "?" + p : ""}`);
+    rerender();
+  };
+  form.addEventListener("input", apply);
+  form.addEventListener("change", apply);
+}
+
+function bindPlanForm() {
+  const form = $("#planForm");
+  tierTouched = false;
+  form.addEventListener("input", e => { if (e.target.name === "tier") tierTouched = true; updatePlan(); });
+  form.addEventListener("change", e => {
+    if (e.target.name === "tier") tierTouched = true;
+    if (e.target.name === "category") form.alcohol.checked = e.target.value === "wine";
+    updatePlan();
+  });
+  let mode = "review";
+  form.addEventListener("click", e => { const b = e.target.closest("[data-save]"); if (b) mode = b.dataset.save; });
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const warnings = updatePlan();
+    const blocking = warnings.filter(w => /lines|characters|platform|content fit|deadline date|Add a reason/.test(w));
+    if (mode === "review" && blocking.length) { toast("Fix the highlighted items first"); $("#livePanel").scrollIntoView({ block: "nearest" }); return; }
+    const q = readForm(form);
+    const existing = findQuest(form.dataset.edit);
+    if (existing) {
+      const keep = { id: existing.id, businessId: existing.businessId, applicants: existing.applicants, qa: existing.qa, hoursAgo: existing.hoursAgo, scheduledAt: existing.scheduledAt };
+      const status = existing.status === "live" ? "live" : mode;
+      Object.keys(existing).forEach(k => delete existing[k]);
+      Object.assign(existing, q, keep, { status });
+      saveQuests();
+      toast(status === "live" ? "Live quest updated" : mode === "draft" ? "Draft saved" : "Ready for review");
+      location.hash = status === "live" ? "#/quest/" + existing.id : mode === "draft" ? "#/business/" + viewAs.id : "#/preview/" + existing.id;
+    } else {
+      Object.assign(q, { id: "u" + Date.now(), businessId: viewAs.id, applicants: 0, qa: [], hoursAgo: 0, status: mode });
+      quests.push(q);
+      saveQuests();
+      toast(mode === "draft" ? "Draft saved" : "Ready for review: check the preview");
+      location.hash = mode === "draft" ? "#/business/" + viewAs.id : "#/preview/" + q.id;
+    }
+  });
+  updatePlan(true);
+}
+
+/* ============================================================
+   11. ACTIONS
+   ============================================================ */
+function trackerAction(qid, cid, act, extra) {
+  const q = findQuest(qid), c = creator(cid);
+  const key = qid + ":" + cid, t = trackers[key];
+  const b = bizOf(q).name, first = c.name.split(" ")[0];
+  const steps = {
+    accept: () => { t.step = 1; t.log.push(`${b} accepted ${first}.`); toast(`${first} has been notified`); },
+    fund: () => { t.step = 2; t.log.push(`${b} signed and funded the agreement. Sealed.`); toast("Agreement sealed. Payment held."); },
+    draft: () => { t.step = 3; t.draft = extra; t.revisionNote = ""; t.log.push(`${first} submitted a draft for review.`); toast(`${b} has been notified`); },
+    revise: () => { t.revisionsUsed++; t.step = 2; t.revisionNote = extra; t.log.push(`${b} requested revision ${t.revisionsUsed} of ${q.revisions}: ${extra}`); toast(`${first} has been notified`); },
+    approve: () => { t.step = 4; t.rating = extra; t.log.push(`${b} approved the draft and rated it ${extra}★.`); toast(`${first} has been notified`); },
+    kill: () => { t.killed = true; t.log.push(`${b} rejected after all revisions. Kill fee paid; ${first} keeps the content.`); },
+    post: () => { t.step = 5; t.postUrl = extra; t.log.push(`${first} posted it live. It stays up: ${liveText(q).toLowerCase()}.`); },
+    pay: () => {
+      t.step = 6;
+      const ratingF = { 5: 1.25, 4: 1, 3: 0.6, 2: 0.25, 1: 0.25 }[t.rating || 5];
+      const accessF = t.kind === "step-down" ? 0.5 : t.kind === "stretch" ? 1.5 : 1;
+      const xp = Math.round(TIER_XP[q.tier] * ratingF * accessF);
+      const before = standing(c).rank;
+      const counts = Object.assign({}, c.tierCounts); counts[q.tier] = (counts[q.tier] || 0) + 1;
+      const n = c.questsDone + 1;
+      const ratingNew = Math.round(((c.rating * c.questsDone + (t.rating || 5)) / n) * 10) / 10;
+      saveCreator(cid, { xp: c.xp + xp, questsDone: n, tierCounts: counts, rating: ratingNew, onTime: Math.round((c.onTime * c.questsDone + 100) / n) });
+      const after = standing(creator(cid)).rank;
+      t.log.push(`Payment of ${money(q.pay.base)} released. ${first} earned ${xp} XP.`);
+      toast(after.id !== before.id ? `Rank up! ${first} is now a ${after.name}.` : `+${xp} XP for ${first}`);
+      fillViewAs();
+    },
+    reset: () => { delete trackers[key]; }
+  };
+  steps[act]();
+  saveTrackers();
+  if (act === "reset") location.hash = "#/quest/" + qid; else render(true);
+}
+
+function shareLink(url, title) {
+  if (navigator.share) { navigator.share({ title, url }).catch(() => {}); return true; }
+  return false;
+}
+
+/* ============================================================
+   12. FLOATING BUTTONS, MENU, PANELS
    ============================================================ */
 const menuBtn = $("#menuBtn"), menuPanel = $("#menuPanel");
 const a11yBtn = $("#a11yBtn"), a11yPanel = $("#a11yPanel");
@@ -848,11 +1311,8 @@ function setCookies(open) {
   if (open) {
     $$("[data-consent]").forEach(b => b.setAttribute("aria-pressed", b.dataset.consent === consent));
     requestAnimationFrame(() => document.documentElement.style.setProperty("--cookie-h", cookiePanel.offsetHeight + "px"));
-  } else {
-    document.documentElement.style.setProperty("--cookie-h", "0px");
-  }
+  } else document.documentElement.style.setProperty("--cookie-h", "0px");
 }
-
 function applyA11y() {
   const root = document.documentElement;
   root.style.fontSize = (a11y.ts * 100) + "%";
@@ -873,54 +1333,133 @@ $$("[data-a11y]").forEach(i => i.addEventListener("change", () => { a11y[i.datas
 $("#a11yReset").addEventListener("click", () => { a11y = { ts: 1, hc: false, ul: false, sp: false, rm: false }; saveA11y(); });
 $$("[data-consent]").forEach(b => b.addEventListener("click", () => {
   setConsent(b.dataset.consent);
+  try { if (b.dataset.consent === "all") localStorage.setItem("qb_dataversion", DATA_VERSION); } catch (e) {}
   setCookies(false);
   toast({ all: "Saved: all demo storage allowed", necessary: "Saved: necessary storage only", none: "Nothing will be stored" }[b.dataset.consent]);
 }));
 $$(".viewas-select").forEach(sel => sel.addEventListener("change", () => { switchView(sel.value); setMenu(false); render(); }));
 
 document.addEventListener("click", e => {
-  // close menu / a11y panel when clicking outside
   if (!menuPanel.hidden && !e.target.closest("#menuPanel, #menuBtn")) setMenu(false);
   if (!a11yPanel.hidden && !e.target.closest("#a11yPanel, #a11yBtn")) setA11y(false);
   if (e.target.closest("#menuPanel a")) setMenu(false);
+  if (!e.target.closest(".share")) $$(".share-menu").forEach(m => { m.hidden = true; });
 
-  const el = e.target.closest("[data-open],[data-close],[data-apply],[data-act],[data-buy],[data-equip],[data-unequip],[data-switch],[data-as-business],[data-as-creator]");
+  const el = e.target.closest("[data-open],[data-close],[data-info],[data-toggle],[data-share],[data-copy],[data-apply],[data-act],[data-rev],[data-switch],[data-publish],[data-use-suggested],[data-verify-id],[data-as-business],[data-as-creator]");
   if (!el) return;
+  const parts = location.hash.split("?")[0].split("/");
   if (el.dataset.open === "cookies") setCookies(true);
   else if (el.dataset.open === "a11y") setA11y(true);
   else if (el.dataset.close === "a11y") { setA11y(false); a11yBtn.focus(); }
-  else if (el.hasAttribute("data-as-business") && !isBiz()) switchView("business:b1");
+  else if (el.hasAttribute("data-info")) {
+    e.preventDefault();
+    const pop = el.nextElementSibling, open = pop.hidden;
+    pop.hidden = !open; el.setAttribute("aria-expanded", open);
+  } else if (el.dataset.toggle) {
+    const target = $(el.dataset.toggle);
+    target.hidden = !target.hidden;
+    el.setAttribute("aria-expanded", !target.hidden);
+    if (el.dataset.toggle === "#stdAgreement" && !target.hidden) updatePlan();
+    if (!target.hidden) target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  } else if (el.hasAttribute("data-share")) {
+    if (!shareLink(el.dataset.share, el.dataset.shareTitle)) { const m = el.nextElementSibling; m.hidden = !m.hidden; }
+  } else if (el.dataset.copy) {
+    navigator.clipboard?.writeText(el.dataset.copy).then(() => toast("Link copied"), () => toast("Copy failed"));
+  } else if (el.hasAttribute("data-as-business") && !isBiz()) switchView("business:b1");
   else if (el.hasAttribute("data-as-creator") && isBiz()) switchView("creator:c1");
-  else if (el.dataset.switch) { switchView(el.dataset.switch); render(); }
-  else if (el.dataset.apply) {
-    const c = me();
-    trackers[el.dataset.apply + ":" + c.id] = { step: 0, revisionsUsed: 0, log: [`${c.name.split(" ")[0]} accepted the quest and applied.`] };
-    store.set("trackers", trackers);
-    location.hash = "#/tracker/" + el.dataset.apply;
-  } else if (el.dataset.act) trackerAction(location.hash.split("/")[2], el.dataset.act);
-  else if (el.dataset.buy) {
-    const c = me(), g = GEAR.find(x => x.id === el.dataset.buy);
-    if (c.coins >= g.cost) {
-      saveCreator(c.id, { coins: c.coins - g.cost, owned: c.owned.concat(g.id), gear: Object.assign({}, c.gear, { [g.slot]: g.id }) });
-      toast(`${g.name} equipped`); fillViewAs(); render(true);
-    }
-  } else if (el.dataset.equip) {
-    const c = me(), g = GEAR.find(x => x.id === el.dataset.equip);
-    saveCreator(c.id, { owned: c.owned, gear: Object.assign({}, c.gear, { [g.slot]: g.id }) });
-    fillViewAs(); render(true);
-  } else if (el.dataset.unequip) {
-    const c = me();
-    saveCreator(c.id, { owned: c.owned, gear: Object.assign({}, c.gear, { [el.dataset.unequip]: null }) });
-    fillViewAs(); render(true);
+  else if (el.dataset.switch) { switchView(el.dataset.switch); render(true); }
+  else if (el.dataset.useSuggested) { const f = $("#planForm"); f.tier.value = el.dataset.useSuggested; tierTouched = false; updatePlan(); }
+  else if (el.dataset.publish) {
+    const q = findQuest(el.dataset.publish);
+    q.status = "live"; q.hoursAgo = 0; delete q.scheduledAt; saveQuests();
+    toast("Published. Your quest is live."); location.hash = "#/quest/" + q.id;
+  } else if (el.hasAttribute("data-verify-id")) {
+    el.disabled = true; el.textContent = "Checking…";
+    setTimeout(() => { saveCreator(viewAs.id, { idVerified: true }); toast("ID verified (simulated)"); fillViewAs(); render(true); }, 1200);
+  } else if (el.dataset.apply) {
+    const c = me(), q = findQuest(el.dataset.apply), a = access(c, q);
+    trackers[q.id + ":" + c.id] = { step: 0, revisionsUsed: 0, kind: a.kind, messages: [], revisions: [], log: [`${c.name.split(" ")[0]} signed the agreement and applied.`] };
+    q.applicants = (q.applicants || 0) + 1;
+    saveTrackers(); saveQuests();
+    toast(`${bizOf(q).name} has been notified`);
+    location.hash = `#/workroom/${q.id}/${c.id}`;
+  } else if (el.dataset.act) trackerAction(parts[2], parts[3], el.dataset.act);
+  else if (el.dataset.rev) {
+    const t = trackers[parts[2] + ":" + parts[3]];
+    const r = t.revisions.find(x => x.status === "pending");
+    r.status = el.dataset.rev === "accept" ? "accepted" : "declined";
+    t.log.push(`Post-acceptance revision ${r.status}: ${r.text}`);
+    saveTrackers(); toast(`Revision ${r.status}`); render(true);
   }
 });
+
+document.addEventListener("change", e => {
+  if (e.target.id === "agreeChk") $("#applyBtn").disabled = !e.target.checked;
+  if (e.target.id === "photoInput" && e.target.files[0]) {
+    const file = e.target.files[0];
+    if (file.size > 5e6) { toast("Please choose an image under 5 MB"); return; }
+    const r = new FileReader();
+    r.onload = () => {
+      saveCreator(viewAs.id, { photo: r.result, photoStatus: "Pending content review…" });
+      render(true); fillViewAs();
+      setTimeout(() => { saveCreator(viewAs.id, { photoStatus: "Approved (simulated content check)" }); render(true); }, 1500);
+    };
+    r.readAsDataURL(file);
+  }
+});
+document.addEventListener("input", e => { if (e.target.matches("[data-max],[data-lines]")) updateCounters(); });
+
+document.addEventListener("submit", e => {
+  const f = e.target, parts = location.hash.split("?")[0].split("/");
+  if (f.id === "planForm" || f.id === "boardTools" || f.id === "rosterTools") return;
+  e.preventDefault();
+  const data = new FormData(f);
+  if (f.id === "askForm") {
+    const q = findQuest(parts[2]), c = me();
+    q.qa = q.qa || []; q.qa.push({ by: c.name, q: String(data.get("q")).trim(), a: "" }); saveQuests();
+    toast(`${bizOf(q).name} has been notified`); render(true);
+  } else if (f.classList.contains("qa-answer")) {
+    const q = findQuest(parts[2]); q.qa[+f.dataset.answer].a = String(data.get("a")).trim(); saveQuests();
+    toast("Answer posted"); render(true);
+  } else if (f.id === "reviseBox") {
+    const q = findQuest(parts[2]), text = String(data.get("revise")).trim();
+    Object.entries(trackers).filter(([k]) => k.startsWith(q.id + ":")).forEach(([, t]) => { t.revisions = t.revisions || []; t.revisions.push({ text, status: "pending" }); t.log.push(`Post-acceptance revision proposed: ${text}`); });
+    saveTrackers(); toast("Signed creators have been notified"); render(true);
+  } else if (f.id === "scheduleForm") {
+    const q = findQuest(parts[2]); q.status = "scheduled"; q.scheduledAt = new Date(data.get("when")).toISOString(); saveQuests();
+    toast(`Scheduled for ${fmtDateTime(q.scheduledAt)}`); render(true);
+  } else if (f.id === "draftForm") {
+    const files = Array.from(f.files.files || []).map(x => ({ name: x.name, type: x.type, url: URL.createObjectURL(x) }));
+    const link = String(data.get("link") || "").trim();
+    if (!files.length && !link) { toast("Add a file or a link"); return; }
+    trackerAction(parts[2], parts[3], "draft", { files, link, note: String(data.get("note") || "").trim() });
+  } else if (f.id === "reviewForm") {
+    const which = e.submitter ? e.submitter.dataset.review : "approve";
+    const q = findQuest(parts[2]);
+    const ticked = data.getAll("ck").map(Number);
+    const missed = q.checklist.filter((_, i) => !ticked.includes(i));
+    const comment = String(data.get("comment") || "").trim();
+    if (which === "revise") {
+      if (!missed.length) { toast("Untick the checklist item(s) that need changes"); return; }
+      trackerAction(parts[2], parts[3], "revise", `Needs: ${missed.join("; ")}${comment ? ". " + comment : ""}`);
+    } else if (which === "kill") trackerAction(parts[2], parts[3], "kill");
+    else trackerAction(parts[2], parts[3], "approve", +data.get("rating"));
+  } else if (f.id === "postedForm") trackerAction(parts[2], parts[3], "post", String(data.get("url")));
+  else if (f.id === "msgForm") {
+    const t = trackers[parts[2] + ":" + parts[3]];
+    const from = isBiz() ? findBiz(viewAs.id).name : creator(viewAs.id).name;
+    t.messages = t.messages || []; t.messages.push({ from, role: viewAs.type, text: String(data.get("text")).trim() });
+    saveTrackers(); render(true);
+  }
+});
+
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (!menuPanel.hidden) { setMenu(false); menuBtn.focus(); }
   if (!a11yPanel.hidden) { setA11y(false); a11yBtn.focus(); }
+  $$(".info-pop").forEach(p => { p.hidden = true; });
 });
 
-/* Back-to-top appears after scrolling; floating buttons go solid while scrolling. */
 let scrollTimer;
 window.addEventListener("scroll", () => {
   $("#topBtn").classList.toggle("show", window.scrollY > 500);
@@ -930,7 +1469,7 @@ window.addEventListener("scroll", () => {
 }, { passive: true });
 
 /* ============================================================
-   9. START
+   13. START
    ============================================================ */
 $$(".logo-seal").forEach(el => { el.innerHTML = sealSVG(el.classList.contains("small") ? 22 : 40, el.classList.contains("small")); });
 applyA11y();

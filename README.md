@@ -1,26 +1,23 @@
-# Guildpost (working name) — clickable demo v0.02
+# Guildpost (working name) — clickable demo v0.03
 
-A clickable prototype of a quest board where businesses hire verified creators, with written agreements and payment held until approval. Creators rank up from F to S.
+A clickable prototype of a quest board where businesses post paid content quests and verified creators ("adventurers") take them on. **Everything is fictional**: no real accounts, money or uploads.
 
-**Everything here is fictional:** businesses, creators, quests and numbers. There are no real accounts, no backend and no money.
+Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01/)
 
-- Live demo: GitHub Pages for this repo (Settings → Pages → Deploy from branch → `main` / root)
-- Previous version: [`v0.01/`](v0.01/)
-
-## What's new in v0.02
-- Brand from "Brand identity, round 1": Guildpost name (working), wax-seal logo, Vintage palette, Fraunces + Inter (self-hosted, no Google requests)
-- Homepage speaks to businesses first, then creators; plain words on money and contract screens, fantasy words in the creator experience
-- Business plans: Plus, Pro, Enterprise (custom pricing)
-- Ranks: F Recruit, E Apprentice, D Journeyman, C Adept, B Veteran, A Champion, S Laureate; Officer is an opt-in badge
-- Desktop: top navigation, filter sidebar, sticky side panels
-- Mobile: floating menu button (bottom right) that opens up and left and turns into an X, profile button above it, plan-a-quest + for businesses, back-to-top (bottom left)
-- Accessibility tools (bottom left): text size, high contrast, underline links, extra text spacing, reduce motion; keyboard and screen-reader support
-- Storage choices: None / Necessary only / All, and the choice is enforced
+## What's new in v0.03
+- **Ranks and tiers:** Recruit (D), Novice (C), Journeyman (B), Captain (A), Elite (S). S+ quests are invite-only for Elites. Rules for stepping down, stretch quests, probation, XP and placement are on the Guide page. All numbers are first guesses to tune.
+- **Plan a quest:** suggested tier with its reasons (you can override it), deadline in days or by a fixed date, a stays-live period or "Ongoing", an "Other" content-fit option, character limits with counters, ⓘ explanations, a standard agreement preview and custom terms.
+- **Lifecycle:** Draft → Ready for review (a shareable preview) → Scheduled (the default) or Publish now → Live. A quest can be edited until someone signs; after that, changes go through a post-acceptance revision the creator must accept.
+- **Quest pages:** public Q&A (verified creators ask, the business answers) and share buttons.
+- **Workroom:** sign and apply → accept → fund (sealed) → draft review against the checklist (approve, request a revision, or reject with the kill fee) → posted → paid, with a message thread and notifications.
+- **Profiles:** avatars removed. Optional photo upload (simulated content check) with a rank badge as the placeholder, simulated ID verification, achievement badges, and a locked Armory for after launch.
+- **Search and filters** on the Quest Board and the Creators page.
+- The menu shows your rank or plan. Old `#/post` and `#/tracker` links redirect.
 
 ## Files
-- `index.html`: page shell, floating buttons, panels
-- `styles.css`: colours (top of file), layout, mobile and accessibility modes
-- `data.js`: sample businesses, creators, quests, ranks and gear
-- `app.js`: pages and behaviour
-- `fonts/`: Fraunces and Inter (SIL Open Font License, see licence files)
-- `favicon.svg`, `apple-touch-icon.png`: seal icon
+`index.html` (page shell) · `styles.css` · `data.js` (all demo data and rule numbers) · `app.js` (pages and logic) · `fonts/` (self-hosted Fraunces + Inter, OFL).
+
+## Privacy
+Storage needs your consent: choose None, Necessary (cookie choice + accessibility settings) or All (also demo activity). Uploaded photos and drafts stay in the browser tab and are never sent anywhere.
+
+The standard agreement is a draft template and needs attorney review before any real use.

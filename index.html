@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Guildpost (working name) · Demo v0.02</title>
+  <title>Guildpost (working name) · Demo v0.03</title>
   <meta name="description" content="Clickable demo of Guildpost: a quest board where businesses hire verified creators, with written agreements and payment held until approval. All data is fictional.">
   <meta name="theme-color" content="#5B1A36">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -15,7 +15,7 @@
 <body>
   <a class="skip" href="#app">Skip to content</a>
 
-  <div class="demo-banner" role="note">Demo v0.02 · All businesses, creators, quests and numbers are fictional · No real accounts or money</div>
+  <div class="demo-banner" role="note">Demo v0.03 · All businesses, creators, quests and numbers are fictional · No real accounts or money</div>
 
   <!-- ============ Top bar ============ -->
   <header class="topbar">
@@ -42,7 +42,7 @@
 
   <footer class="footer">
     <div class="footer-in">
-      <div class="footer-brand"><span class="logo-seal small" aria-hidden="true"></span><b>Guildpost</b> <span class="muted">· demo v0.02 · <a href="v0.01/">view v0.01</a></span></div>
+      <div class="footer-brand"><span class="logo-seal small" aria-hidden="true"></span><b>Guildpost</b> <span class="muted">· demo v0.03 · <a href="v0.01/">view v0.01</a></span></div>
       <div class="footer-links">
         <button type="button" class="linklike" data-open="cookies">Cookie settings</button>
         <button type="button" class="linklike" data-open="a11y">Accessibility tools</button>
@@ -81,6 +81,7 @@
     <a href="#/plans">Plans</a>
     <a href="#/guide">Guide</a>
     <label class="menu-viewas"><span>Viewing as</span><select class="viewas-select"></select></label>
+    <div class="menu-status" id="menuStatus" aria-live="polite"></div>
   </nav>
 
   <!-- Accessibility tools -->
