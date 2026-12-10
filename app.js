@@ -1,5 +1,5 @@
 /* ============================================================
-   Guildpost demo v0.03 — app logic
+   GuildPost demo v0.04 — app logic
    Plain JavaScript, no frameworks. Pages are switched by the part
    of the address after "#", e.g. index.html#/board
    ============================================================ */
@@ -9,7 +9,7 @@
    "necessary": consent choice + accessibility settings.
    "all": also demo activity. "none": nothing is stored.
    ============================================================ */
-const NECESSARY_KEYS = ["a11y"];
+const NECESSARY_KEYS = ["a11y", "viewas"]; // sign-in state is strictly necessary
 const DATA_VERSION = "v3";
 let consent = (() => { try { return localStorage.getItem("qb_consent"); } catch (e) { return null; } })();
 const mem = {};
@@ -43,7 +43,9 @@ try { if (consent === "all" && localStorage.getItem("qb_dataversion") !== DATA_V
 } } catch (e) {}
 
 const clone = o => JSON.parse(JSON.stringify(o));
-let viewAs = store.init("viewas", { type: "business", id: "b1" });
+let viewAs = store.init("viewas", { type: "guest", id: "" });
+// "Keep me signed in" off: this tab's session wins over the stored one.
+try { const tab = sessionStorage.getItem("qb_tab_session"); if (tab) viewAs = JSON.parse(tab); } catch (e) {}
 const quests = store.init("quests", clone(QUESTS));
 const trackers = store.init("trackers", {});
 const creatorState = store.init("creatorState", {});
@@ -64,6 +66,7 @@ const findBiz = id => BUSINESSES.find(b => b.id === id);
 const catLabel = c => CATEGORIES[c] || c;
 const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
 const isBiz = () => viewAs.type === "business";
+const isGuest = () => viewAs.type === "guest";
 const bizOf = q => findBiz(q.businessId) || { id: "", name: "Your business", city: "", verified: [] };
 const ownsQuest = q => isBiz() && q.businessId === viewAs.id;
 const tierIdx = t => TIERS.indexOf(t);
@@ -141,12 +144,14 @@ function saveCreator(id, patch) {
   store.set("creatorState", creatorState);
 }
 const me = () => viewAs.type === "creator" ? creator(viewAs.id) : null;
+// Satisfaction score = average of the last 50 ratings x 20 (the demo keeps a running average).
 const sat = c => Math.round((c.rating || 0) * 20);
 
 function gatesFor(c, r) {
   const g = [
     { label: `${r.xp.toLocaleString()} XP`, have: `${c.xp.toLocaleString()} XP`, pass: c.xp >= r.xp },
-    { label: `${r.quests} quests completed`, have: `${c.questsDone}`, pass: c.questsDone >= r.quests }
+    // Placement credit counts as the placed rank's minimum quests; everything after is real work.
+    { label: `${r.quests} quests completed`, have: `${c.questsDone + (c.placementCredit || 0)}${c.placementCredit ? ` incl. ${c.placementCredit} placement credit` : ""}`, pass: c.questsDone + (c.placementCredit || 0) >= r.quests }
   ];
   if (r.sat) g.push({ label: `Satisfaction score ${r.sat}+`, have: `${sat(c)}`, pass: sat(c) >= r.sat });
   if (r.onTime) g.push({ label: `On-time rate ${r.onTime}%+`, have: `${c.onTime}%`, pass: c.onTime >= r.onTime });
@@ -165,7 +170,8 @@ function standing(c) {
   if (c.placed && rankIdx(c.placed) > earned) { i = rankIdx(c.placed); placed = true; }
   const rank = RANKS[i], next = RANKS[i + 1] || null;
   const progress = next ? Math.max(0, Math.min(1, (c.xp - rank.xp) / (next.xp - rank.xp))) : 1;
-  const probation = i > 0 && (c.onTime < 80 || sat(c) < rank.sat);
+  // Probation needs a fair sample: at least 5 rated quests.
+  const probation = i > 0 && c.questsDone >= 5 && (c.onTime < 80 || sat(c) < rank.sat);
   return { rank, next, progress, placed, provisional: placed && c.questsDone < 5, probation };
 }
 
@@ -244,7 +250,7 @@ function badgesFor(c) {
     { icon: "★", name: "Getting started", earned: !!c.idVerified && Object.keys(c.platforms).length > 0, note: "Verify your ID and connect a social account" },
     { icon: "✓", name: "Socials verified", earned: Object.keys(c.platforms).length > 0, note: Object.keys(c.platforms).map(p => PLATFORMS[p]).join(", ") },
     { icon: "ID", name: "ID verified", earned: !!c.idVerified, note: "Government ID checked" },
-    { icon: "21", name: "21+ verified", earned: !!c.age21 && !!c.idVerified, note: "Can take alcohol quests" },
+    { icon: "21", name: "21+ verified", earned: !!c.age21 && c.idVerified === true, note: "Can take alcohol quests" },
     { icon: "1", name: "First quest", earned: c.questsDone >= 1, note: "Completed a first quest" },
     { icon: "10", name: "Reliable", earned: onTimeCount >= 10, note: "10 quests on time" },
     { icon: "50", name: "Dependable", earned: onTimeCount >= 50, note: "50 quests on time" },
@@ -306,7 +312,7 @@ function agreementHTML(q) {
     <p class="muted small">Draft template for the demo. It must be reviewed by an attorney before real use.</p>
     <h3>Standard quest agreement</h3>
     <ol>
-      <li><b>Parties.</b> ${esc(b.name)} (the Business) and the creator who signs (the Creator). Guildpost provides the platform and holds payment; it is not a party to the creative work.</li>
+      <li><b>Parties.</b> ${esc(b.name)} (the Business) and the creator who signs (the Creator). GuildPost provides the platform and holds payment; it is not a party to the creative work.</li>
       <li><b>Work.</b> The Creator delivers: ${q.deliverables.map(esc).join("; ")}. Deadline: ${deadlineText(q)}.</li>
       <li><b>Approval.</b> The Creator submits a private draft. The Business reviews it against the approval checklist and may request up to ${q.revisions} revision${q.revisions === 1 ? "" : "s"}, each citing a checklist item. If the Business does not respond within 5 days, the draft is approved automatically.</li>
       <li><b>Payment.</b> The Business funds ${money(q.pay.base)} base payment${q.pay.bonus ? ` and a performance bonus of ${money(q.pay.bonus.perUnit)} per result up to ${money(q.pay.bonus.cap)}` : ""} before work starts. Base payment is released on approval and no later than 30 days after the work is completed. Unearned bonus funds are refunded to the Business after the tracking window.</li>
@@ -316,7 +322,7 @@ function agreementHTML(q) {
       <li><b>Keeping the post live.</b> ${liveText(q)}.${q.ongoing ? " The Creator may remove it after 12 months with 14 days' written notice." : ""} The Business may request earlier removal with notice and a reason; if the Creator broke no term, the Creator keeps full payment.</li>
       <li><b>Disclosure.</b> Every sponsored post is clearly labelled (#ad or the platform's Paid Partnership tag), as the FTC requires.</li>
       <li><b>Changes after signing.</b> Changes need a post-acceptance revision that the Creator accepts. If the Creator declines, the original terms stand, or either side may cancel without penalty before work is submitted.</li>
-      <li><b>Disputes.</b> Unresolved disagreements go to Guildpost review before any other step.</li>
+      <li><b>Disputes.</b> Unresolved disagreements go to GuildPost review before any other step.</li>
       <li><b>Order of precedence.</b> Custom terms add to this agreement. If they conflict with sections 3–11, this standard agreement controls.</li>
     </ol>
     <h3>Custom terms from ${esc(b.name)}</h3>
@@ -424,7 +430,7 @@ function pageHome() {
         <p class="eyebrow light">For creators</p>
         <h2>Join the guild. <span class="accent-light">Rise from Recruit to Elite.</span></h2>
         <p class="lead light">Take on paid quests from verified businesses. Every quest you finish on time earns XP toward your next rank, and each rank opens bigger quests. Established creators can be placed at a higher starting rank.</p>
-        <div class="cta-row"><a class="btn gold lg" href="#/board" data-as-creator>Browse the Quest Board</a></div>
+        <div class="cta-row"><a class="btn gold lg" href="#/join/adventurer">Become an Adventurer</a><a class="btn ghost-light lg" href="#/board">Browse the Quest Board</a></div>
         <ul class="creator-points"><li>Pay held before you start</li><li>Set revision rounds and a kill fee</li><li>You own your content</li></ul>
       </div>
       <div class="ladder-card">
@@ -442,7 +448,7 @@ function pageHome() {
 
   <section class="wrap section final-cta">
     <h2>Ready to post your first quest?</h2>
-    <div class="cta-row center"><a class="btn primary lg" href="#/plan" data-as-business>Plan a quest</a><a class="btn ghost lg" href="#/board" data-as-creator>Browse as a creator</a></div>
+    <div class="cta-row center"><a class="btn primary lg" href="#/join/merchant">Create a Merchant account</a><a class="btn ghost lg" href="#/plan" data-as-business>Try it with a sample business</a></div>
   </section>`;
 }
 
@@ -470,6 +476,7 @@ function pageBoard(params) {
   const st = c && standing(c);
   const greet = c
     ? `<p class="greet">Welcome back, ${esc(c.name.split(" ")[0])}. As a ${st.rank.name} your home tier is <b>${st.rank.tier}</b>; <b>${qualifying}</b> open quest${qualifying === 1 ? "" : "s"} match you.</p>`
+    : isGuest() ? `<p class="greet">Browse open quests. <a href="#/signin?next=%23%2Fboard">Sign in</a> or <a href="#/join/adventurer">become an Adventurer</a> to see which ones you qualify for.</p>`
     : `<p class="greet">This is what creators see. <a href="#/plan">Plan a quest</a> to add yours.</p>`;
   return `
   <div class="wrap page">
@@ -537,7 +544,8 @@ function pageQuest(id) {
     </div>`;
   } else {
     const qa = qualified(q);
-    side = `<div class="card"><h2>Who qualifies</h2><p class="big-number">${qa.total}<small> of ${poolSize()} demo creators</small></p></div>`;
+    side = `<div class="card"><h2>Who qualifies</h2><p class="big-number">${qa.total}<small> of ${poolSize()} demo creators</small></p>
+      ${isGuest() ? `<a class="btn primary block" href="#/signin?next=${encodeURIComponent("#/quest/" + q.id)}">Sign in to apply</a><p class="small center"><a href="#/join/adventurer">New? Become an Adventurer</a></p>` : ""}</div>`;
   }
   const canAsk = c && c.idVerified !== false && Object.keys(c.platforms).length;
   return `
@@ -545,7 +553,7 @@ function pageQuest(id) {
     <a class="back" href="#/board">← Quest Board</a>
     <div class="detail">
       <div>
-        <div class="qc-top">${tierBadge(q.tier, "lg")}<span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+ only</span>` : ""}${q.openToRising ? `<span class="pill">Open to rising talent</span>` : ""}<span class="push">${shareBlock(pageURL("#/quest/" + q.id), q.title + " on Guildpost")}</span></div>
+        <div class="qc-top">${tierBadge(q.tier, "lg")}<span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+ only</span>` : ""}${q.openToRising ? `<span class="pill">Open to rising talent</span>` : ""}<span class="push">${shareBlock(pageURL("#/quest/" + q.id), q.title + " on GuildPost")}</span></div>
         <h1 class="detail-title">${esc(q.title)}</h1>
         <p class="byline">${b.id ? `<a href="#/business/${b.id}">${esc(b.name)}</a>` : esc(b.name)}${b.city ? " · " + esc(b.city) : ""} ${(b.verified || []).length ? `<span class="pill ok">Verified business</span>` : ""}</p>
         ${questBody(q)}
@@ -627,8 +635,8 @@ function pageCreator(id) {
       <div>
         <div class="stats">
           <div class="stat"><b>${c.questsDone}</b><small>Quests completed</small></div>
-          <div class="stat"><b>${c.onTime}%</b><small>On time</small></div>
-          <div class="stat"><b>${sat(c)}</b><small>Satisfaction score</small></div>
+          <div class="stat"><b>${c.questsDone ? c.onTime + "%" : "—"}</b><small>On time</small></div>
+          <div class="stat"><b>${c.questsDone ? sat(c) : "—"}</b><small>Satisfaction ${info("satisfaction")}</small></div>
           <div class="stat"><b>${c.xp.toLocaleString()}</b><small>XP</small></div>
         </div>
         <div class="card">
@@ -646,9 +654,9 @@ function pageCreator(id) {
           <h2>Verified accounts</h2>
           <ul class="accounts">
             ${Object.entries(c.platforms).map(([p, a]) => `<li><b>${PLATFORMS[p]}</b><span class="pill ok">Ownership verified</span><span>${fmt(a.followers)} followers</span><span class="muted">Engagement: ${ordinal(a.eng)} percentile for its size</span></li>`).join("")}
-            <li><b>Government ID</b>${c.idVerified ? `<span class="pill ok">Verified</span>` : isMe ? `<button class="btn small" data-verify-id>Verify ID</button><span class="muted small">Demo: simulated. The real app uses Stripe Identity, so Guildpost never stores ID images.</span>` : `<span class="pill no">Not verified</span>`}</li>
+            <li><b>Government ID</b>${c.idVerified ? `<span class="pill ok">Verified</span>` : isMe ? `<button class="btn small" data-verify-id>Verify ID</button><span class="muted small">Demo: simulated. The real app uses Stripe Identity, so GuildPost never stores ID images.</span>` : `<span class="pill no">Not verified</span>`}</li>
           </ul>
-          <p class="muted small">${c.age21 ? "Age 21+ verified." : "Under 21: alcohol quests are hidden."}</p>
+          <p class="muted small">${c.age21 && c.idVerified ? "Age 21+ verified." : c.age21 ? "Age 21+ as entered at sign-up; confirmed when you verify your ID." : "Under 21: alcohol quests are hidden."}</p>
         </div>
         <div class="card locked-card">
           <h2>🔒 Armory</h2>
@@ -682,8 +690,11 @@ function pageBusiness(id) {
       </div>
       ${isMe ? `<a class="btn primary" href="#/plan">+ Plan a quest</a>` : ""}
     </div>
+    ${isMe && !b.verified.length ? `<div class="card notice-soft"><h2>Finish verification</h2>
+      <p>You can plan and draft quests now. To publish, we verify your business registration and the owner's ID (Stripe Identity in the real app, so GuildPost never stores ID images)${b.alcohol ? ", plus your ABC license" : ""}.</p>
+      <button class="btn primary" data-verify-biz>Verify business (simulated)</button></div>` : ""}
     <div class="stats two">
-      <div class="stat"><b>${b.rating.toFixed(1)}</b><small>Creator rating</small></div>
+      <div class="stat"><b>${b.rating ? b.rating.toFixed(1) : "New"}</b><small>Creator rating</small></div>
       <div class="stat"><b>${b.questsPosted}</b><small>Quests posted</small></div>
     </div>
     ${isMe ? `
@@ -741,8 +752,8 @@ function pagePlan(params) {
   if (!isBiz()) return `
     <div class="wrap page narrow"><div class="card center">
       <h1>Planning quests is for businesses</h1>
-      <p>You're viewing as a creator. Switch to a business to plan a quest.</p>
-      <button class="btn primary" data-switch="business:b1">View as a sample business</button>
+      <p>${isGuest() ? "Sign in or create a Merchant account to plan a quest." : "You're signed in as a creator. Switch to a business to plan a quest."}</p>
+      ${isGuest() ? `<a class="btn primary" href="#/join/merchant">Create a Merchant account</a> <a class="btn" href="#/signin">Sign in</a>` : `<button class="btn primary" data-switch="business:b1">View as a sample business</button>`}
     </div></div>`;
   const biz = findBiz(viewAs.id);
   const editId = params.get("edit");
@@ -950,7 +961,7 @@ function pagePreview(id) {
         <div class="card"><h2>Full agreement</h2>${agreementHTML(q)}</div>
       </div>
       <aside class="side">
-        ${own ? `<div class="card sticky">
+        ${own && !(bizOf(q).verified || []).length ? `<div class="card sticky notice-soft"><h2>Verify your business first</h2><p>Quests go live only from verified businesses. We check your business registration and the owner's ID${q.alcohol ? ", plus your ABC license for alcohol quests" : ""}.</p><a class="btn primary block" href="#/business/${q.businessId}">Go to verification</a></div>` : own ? `<div class="card sticky">
           <h2>${q.status === "scheduled" ? "Scheduled" : "Ready to go live?"}</h2>
           <form id="scheduleForm" class="form">
             <label>${q.status === "scheduled" ? "Change the date" : "Schedule for"} <input type="datetime-local" name="when" value="${q.scheduledAt ? new Date(new Date(q.scheduledAt) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : local}" required></label>
@@ -1068,15 +1079,64 @@ function pageGuide() {
         <li><b>S+:</b> invite-only for Elites.</li>
       </ul>
       <h3>Earning XP</h3>
-      <p>XP per quest = tier XP × on-time factor × rating factor × access factor.</p>
+      <p><b>XP per quest = tier XP × rating factor × on-time factor × access factor.</b></p>
+      <div class="table-wrap"><table class="xp-table">
+        <caption>Factors (draft numbers to tune)</caption>
+        <tr><th scope="row">Tier XP</th>${TIERS.map(t => `<td>${t} ${TIER_XP[t]}</td>`).join("")}</tr>
+        <tr><th scope="row">Rating</th><td>5★ ×1.25</td><td>4★ ×1</td><td>3★ ×0.6</td><td>1–2★ ×0.25</td><td></td><td></td></tr>
+        <tr><th scope="row">Delivery</th><td>On time ×1</td><td>Late ×0.5</td><td>Missed 0</td><td></td><td></td><td></td></tr>
+        <tr><th scope="row">Access</th><td>Home ×1</td><td>Step down ×0.5</td><td>Stretch ×1.5</td><td></td><td></td><td></td></tr>
+      </table></div>
+      <p class="small">Tier XP is the tier's example minimum pay ÷ 5. It's tied to the tier, not to what a business actually pays, so inflating a quest's pay can't buy anyone XP.</p>
+
+      <h3>How XP lines up with the rank gates</h3>
+      <p>"Par" means 4★, on time, at your home tier. The XP thresholds are set so a creator at par meets the XP gate on the same quest as the quest-count gate:</p>
+      <div class="table-wrap"><table class="xp-table">
+        <thead><tr><th>Rank</th><th>Quests</th><th>XP at par</th><th>Satisfaction</th><th>On time</th><th>At tier below</th></tr></thead>
+        <tbody>
+          <tr><td>Novice</td><td>25</td><td>25 × 10 = 250</td><td>75+ (3.75★ avg)</td><td>90%+</td><td>20 D</td></tr>
+          <tr><td>Journeyman</td><td>50</td><td>250 + 25 × 30 = 1,000</td><td>85+ (4.25★)</td><td>90%+</td><td>20 C</td></tr>
+          <tr><td>Captain</td><td>100</td><td>1,000 + 50 × 60 = 4,000</td><td>90+ (4.5★)</td><td>90%+</td><td>30 B</td></tr>
+          <tr><td>Elite</td><td>300</td><td>4,000 + 200 × 150 = 34,000</td><td>95+ (4.75★)</td><td>90%+</td><td>100 A</td></tr>
+        </tbody>
+      </table></div>
+      <p>So each gate does a different job:</p>
       <ul>
-        <li>Tier XP: D 10, C 25, B 60, A 150, S 400, S+ 800.</li>
-        <li>On time ×1, late ×0.5, missed deadline 0 (and it lowers your on-time rate).</li>
-        <li>Business rating: 5★ ×1.25, 4★ ×1, 3★ ×0.6, 1–2★ ×0.25. Satisfaction score is your median rating × 20; ratings under dispute don't count until resolved.</li>
-        <li>Step down ×0.5, stretch ×1.5.</li>
+        <li><b>Quest count</b> is the floor. Nobody ranks up faster than this, however good their ratings.</li>
+        <li><b>XP</b> adds quests when quality slips. Below-par ratings, late deliveries and step-downs all mean more quests before the XP gate is met.</li>
+        <li><b>Satisfaction</b> is the ceiling. A creator who averages 4.3★ can keep earning XP forever and still not become a Captain (4.5★ needed). This is what keeps Elite rare.</li>
+        <li><b>On-time rate</b> and <b>tier below</b> stop people ranking up on step-downs or late work.</li>
       </ul>
-      <h3>Ranking up</h3>
-      <p>XP fills your progress bar, but every gate for the next rank must also be met. Rough pace at one quest a week: Novice in about 6 months, Journeyman in about a year, Captain in about 2 years, Elite in about 6. Elite is meant to be rare.</p>
+      <div class="table-wrap"><table class="xp-table">
+        <caption>Worked examples: total quests to reach each rank from Recruit</caption>
+        <thead><tr><th>Creator</th><th>Novice</th><th>Journeyman</th><th>Captain</th><th>Elite</th></tr></thead>
+        <tbody>
+          <tr><td>Excellent: 70% 5★, 30% 4★ (4.7★), always on time</td><td>25</td><td>50</td><td>100</td><td>Blocked (needs 4.75★)</td></tr>
+          <tr><td>Solid: 30% 5★, 70% 4★ (4.3★)</td><td>25</td><td>50</td><td>Blocked (needs 4.5★)</td><td>—</td></tr>
+          <tr><td>Solid, but 30% step-downs after Recruit</td><td>25</td><td>54 (tier C count decides)</td><td>Blocked</td><td>—</td></tr>
+          <tr><td>Average: 80% 4★, 20% 3★ (3.8★)</td><td>28 (XP decides)</td><td>Blocked (needs 4.25★)</td><td>—</td><td>—</td></tr>
+          <tr><td>Top: 80% 5★, 20% 4★ (4.8★), always on time</td><td>25</td><td>50</td><td>100</td><td>300</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small muted">Try your own mix below. Times assume a steady pace; real pace depends on how many quests are posted in your tier.</p>
+      <form class="card form xp-calc" id="xpCalc" onsubmit="return false">
+        <h3>XP calculator</h3>
+        <div class="row3">
+          <label>Starting rank <select name="start">${RANKS.slice(0, 4).map(r => `<option value="${r.id}">${r.name}</option>`).join("")}</select></label>
+          <label>Quests per week <input type="number" name="pace" value="1" min="0.25" max="10" step="0.25"></label>
+        </div>
+        <div class="row3">
+          <label>% rated 5★ <input type="number" name="p5" value="30" min="0" max="100"></label>
+          <label>% rated 4★ <input type="number" name="p4" value="70" min="0" max="100"></label>
+          <label>% rated 3★ <input type="number" name="p3" value="0" min="0" max="100"></label>
+        </div>
+        <div class="row3">
+          <label>% delivered late <input type="number" name="late" value="0" min="0" max="100"></label>
+          <label>% step-down quests <input type="number" name="sd" value="0" min="0" max="66"></label>
+        </div>
+        <p class="small muted">Whatever isn't 5★, 4★ or 3★ counts as 1–2★.</p>
+        <div id="xpOut" aria-live="polite"></div>
+      </form>
       <h3>Placement</h3>
       <p>Established creators can start higher. <b>Novice:</b> 1,000+ followers, engagement at the 40th percentile or higher, a post a week for 90 days, an account 6+ months old. <b>Journeyman:</b> 10,000+ followers, 60th percentile, 2 posts a week, 12+ months, and 3+ verifiable sponsored posts in the last year. Placement is provisional until your first 5 quests are on time with 4★ or better.</p>
       <h3>Probation</h3>
@@ -1103,6 +1163,47 @@ function pageGuide() {
 
 const notFound = () => `<div class="wrap page narrow"><div class="card"><h1>Not found</h1><p><a href="#/board">Back to the Quest Board</a></p></div></div>`;
 
+/* XP calculator on the Guide page: walks the rank path with the creator's mix. */
+function bindXpCalc() {
+  const f = $("#xpCalc");
+  if (!f) return;
+  const run = () => {
+    const v = k => Math.max(0, +f[k].value || 0);
+    let p5 = v("p5") / 100, p4 = v("p4") / 100, p3 = v("p3") / 100;
+    const tot = p5 + p4 + p3; if (tot > 1) { p5 /= tot; p4 /= tot; p3 /= tot; }
+    const p2 = Math.max(0, 1 - p5 - p4 - p3);
+    const late = Math.min(1, v("late") / 100), sd = Math.min(0.66, v("sd") / 100), pace = v("pace") || 1;
+    const rf = 1.25 * p5 + p4 + 0.6 * p3 + 0.25 * p2, tf = 1 - late * 0.5, af = 1 - sd * 0.5;
+    const avg = 5 * p5 + 4 * p4 + 3 * p3 + 1.5 * p2, satScore = Math.round(avg * 20), onTime = Math.round((1 - late) * 100);
+    let i = rankIdx(f.start.value), xp = RANKS[i].xp, n = RANKS[i].quests;
+    const rows = [];
+    let blocked = false;
+    for (let j = i + 1; j < RANKS.length; j++) {
+      const r = RANKS[j], home = RANKS[j - 1].tier;
+      if (blocked) { rows.push(`<tr><td>${r.name}</td><td colspan="3">—</td></tr>`); continue; }
+      const why = [];
+      if (satScore < r.sat) why.push(`satisfaction ${satScore} (needs ${r.sat})`);
+      if (onTime < r.onTime) why.push(`on time ${onTime}% (needs ${r.onTime}%)`);
+      if (why.length) { blocked = true; rows.push(`<tr class="blocked"><td>${r.name}</td><td colspan="3">Blocked: ${why.join(", ")}. More quests won't help; ratings or delivery must improve.</td></tr>`); continue; }
+      const sdHere = j === 1 ? 0 : sd; // Recruits have no tier below to step down to
+      const per = TIER_XP[home] * rf * tf * (1 - sdHere * 0.5);
+      let k = 0, binding = "quest count";
+      const homeStart = n; // quests done at this rank
+      while (n < r.quests || xp < r.xp || (n - homeStart) * (1 - sdHere) < r.below.n) {
+        n++; k++; xp += per;
+      }
+      if (xp - per < r.xp && n > r.quests) binding = "XP";
+      if ((n - homeStart - 1) * (1 - sdHere) < r.below.n && n > r.quests && binding !== "XP") binding = `tier ${home} count`;
+      const weeks = n / pace;
+      rows.push(`<tr><td>${r.name}</td><td>${n}</td><td>${binding}</td><td>${weeks < 104 ? Math.round(weeks / 4.35) + " months" : (weeks / 52).toFixed(1) + " years"}</td></tr>`);
+    }
+    $("#xpOut").innerHTML = `<p class="small">Per quest at home tier: rating factor ${rf.toFixed(2)} × delivery ${tf.toFixed(2)} × access ${af.toFixed(2)}. Satisfaction ${satScore}, on time ${onTime}%.</p>
+      <div class="table-wrap"><table class="xp-table"><thead><tr><th>Rank</th><th>Total quests</th><th>Gate that decides</th><th>Time at your pace</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  };
+  f.addEventListener("input", run);
+  run();
+}
+
 /* ============================================================
    9. CHROME: viewing-as switcher, profile buttons, menu status
    ============================================================ */
@@ -1112,7 +1213,12 @@ function fillViewAs() {
     `<optgroup label="Creators (adventurers)">${FEATURED_CREATORS.map(c => `<option value="creator:${c.id}">${esc(c.name)} · ${standing(creator(c.id)).rank.name}</option>`).join("")}</optgroup>`;
   $$(".viewas-select").forEach(sel => { sel.innerHTML = html; sel.value = viewAs.type + ":" + viewAs.id; });
   let face, status;
-  if (isBiz()) {
+  const guestOpt = `<option value="guest:">Signed out (guest)</option>`;
+  $$(".viewas-select").forEach(sel => { sel.insertAdjacentHTML("afterbegin", guestOpt); sel.value = viewAs.type + ":" + viewAs.id; });
+  if (isGuest()) {
+    face = `<span class="guest-face" aria-hidden="true"><svg viewBox="0 0 24 24" width="60%" height="60%"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor"/></svg></span>`;
+    status = `<div class="menu-auth"><a class="btn small primary" href="#/signin">Sign in</a><a class="btn small" href="#/join">Join</a></div>`;
+  } else if (isBiz()) {
     const b = findBiz(viewAs.id);
     face = bizMark(b);
     status = `${bizMark(b)}<div><b>${esc(b.name)}</b><small>${esc(b.plan)} plan</small></div>`;
@@ -1121,16 +1227,22 @@ function fillViewAs() {
     face = faceFor(c, 40);
     status = `${rankEmblem(st.rank.id, 30)}<div><b>${st.rank.name}</b><small>${esc(c.name)} · home tier ${st.rank.tier}</small></div>`;
   }
+  if (!isGuest()) status += `<button type="button" class="linkbtn menu-signout" data-signout>Sign out</button>`;
   $$(".profile-face").forEach(el => { el.innerHTML = face; });
+  $$(".profile-btn, .fab-profile").forEach(a => a.setAttribute("aria-label", isGuest() ? "Sign in" : "My profile"));
   $("#menuStatus").innerHTML = status;
   document.body.classList.toggle("is-biz", isBiz());
+  document.body.classList.toggle("is-guest", isGuest());
 }
-function switchView(value, silent) {
+function switchView(value, silent, keep = true) {
   const [type, id] = value.split(":");
-  viewAs = { type, id };
-  store.set("viewas", viewAs);
+  viewAs = { type, id: id || "" };
+  try {
+    if (keep) { sessionStorage.removeItem("qb_tab_session"); store.set("viewas", viewAs); }
+    else { sessionStorage.setItem("qb_tab_session", JSON.stringify(viewAs)); mem.viewas = viewAs; }
+  } catch (e) { store.set("viewas", viewAs); }
   fillViewAs();
-  if (!silent) toast(`Now viewing as ${type === "business" ? findBiz(id).name : creator(id).name}`);
+  if (!silent) toast(type === "guest" ? "Signed out" : `Now viewing as ${type === "business" ? findBiz(id).name : creator(id).name}`);
 }
 
 /* Character counters for [data-max] fields and line limits for [data-lines]. */
@@ -1163,13 +1275,14 @@ function render(keepScroll) {
   // Old addresses from earlier versions
   if (parts[0] === "post") { location.replace("#/plan"); return; }
   if (parts[0] === "tracker") { location.replace(`#/workroom/${parts[1]}/${viewAs.id}`); return; }
-  if (parts[0] === "me") { location.replace(isBiz() ? `#/business/${viewAs.id}` : `#/creator/${viewAs.id}`); return; }
+  if (parts[0] === "me") { location.replace(isGuest() ? "#/signin" : isBiz() ? `#/business/${viewAs.id}` : `#/creator/${viewAs.id}`); return; }
   const pages = {
     undefined: pageHome, board: () => pageBoard(params), quest: () => pageQuest(parts[1]),
     creator: () => pageCreator(parts[1]), business: () => pageBusiness(parts[1]), creators: () => pageCreators(params),
     plan: () => pagePlan(params), preview: () => pagePreview(parts[1]), workroom: () => pageWorkroom(parts[1], parts[2]),
     plans: pagePlans, guide: pageGuide
   };
+  Object.assign(pages, window.ROUTES ? window.ROUTES(parts, params) : {});
   const html = (pages[parts[0]] || notFound)();
   if (html === "") return;
   $("#app").innerHTML = html;
@@ -1179,11 +1292,13 @@ function render(keepScroll) {
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "Guildpost (working name) · Demo v0.03";
+  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.04";
 
   if (parts[0] === "board") { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
   if (parts[0] === "creators") { renderRosterGrid(); bindToolbar("#rosterTools", "creators", renderRosterGrid); }
   if (parts[0] === "plan" && isBiz() && $("#planForm")) bindPlanForm();
+  if (parts[0] === "guide") bindXpCalc();
+  if (window.afterRender) window.afterRender(parts, params);
   updateCounters();
   const changed = path !== lastPath;
   lastPath = path;
@@ -1261,8 +1376,8 @@ function trackerAction(qid, cid, act, extra) {
     post: () => { t.step = 5; t.postUrl = extra; t.log.push(`${first} posted it live. It stays up: ${liveText(q).toLowerCase()}.`); },
     pay: () => {
       t.step = 6;
-      const ratingF = { 5: 1.25, 4: 1, 3: 0.6, 2: 0.25, 1: 0.25 }[t.rating || 5];
-      const accessF = t.kind === "step-down" ? 0.5 : t.kind === "stretch" ? 1.5 : 1;
+      const ratingF = RATING_FACTOR[t.rating || 5];
+      const accessF = ACCESS_FACTOR[t.kind] ?? 1;
       const xp = Math.round(TIER_XP[q.tier] * ratingF * accessF);
       const before = standing(c).rank;
       const counts = Object.assign({}, c.tierCounts); counts[q.tier] = (counts[q.tier] || 0) + 1;
@@ -1345,7 +1460,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("#menuPanel a")) setMenu(false);
   if (!e.target.closest(".share")) $$(".share-menu").forEach(m => { m.hidden = true; });
 
-  const el = e.target.closest("[data-open],[data-close],[data-info],[data-toggle],[data-share],[data-copy],[data-apply],[data-act],[data-rev],[data-switch],[data-publish],[data-use-suggested],[data-verify-id],[data-as-business],[data-as-creator]");
+  const el = e.target.closest("[data-open],[data-close],[data-info],[data-toggle],[data-share],[data-copy],[data-apply],[data-act],[data-rev],[data-switch],[data-signout],[data-verify-biz],[data-publish],[data-use-suggested],[data-verify-id],[data-as-business],[data-as-creator]");
   if (!el) return;
   const parts = location.hash.split("?")[0].split("/");
   if (el.dataset.open === "cookies") setCookies(true);
@@ -1368,6 +1483,11 @@ document.addEventListener("click", e => {
   } else if (el.hasAttribute("data-as-business") && !isBiz()) switchView("business:b1");
   else if (el.hasAttribute("data-as-creator") && isBiz()) switchView("creator:c1");
   else if (el.dataset.switch) { switchView(el.dataset.switch); render(true); }
+  else if (el.hasAttribute("data-signout")) { switchView("guest:"); setMenu(false); location.hash = "#/"; render(); }
+  else if (el.hasAttribute("data-verify-biz")) {
+    el.disabled = true; el.textContent = "Checking…";
+    setTimeout(() => { const b = findBiz(viewAs.id); b.verified = ["Business registration", "Owner ID"].concat(b.alcohol ? ["ABC license"] : []); if (window.saveAccountBiz) saveAccountBiz(b); toast("Business verified (simulated)"); render(true); }, 1200);
+  }
   else if (el.dataset.useSuggested) { const f = $("#planForm"); f.tier.value = el.dataset.useSuggested; tierTouched = false; updatePlan(); }
   else if (el.dataset.publish) {
     const q = findQuest(el.dataset.publish);
@@ -1472,8 +1592,12 @@ window.addEventListener("scroll", () => {
    13. START
    ============================================================ */
 $$(".logo-seal").forEach(el => { el.innerHTML = sealSVG(el.classList.contains("small") ? 22 : 40, el.classList.contains("small")); });
-applyA11y();
-fillViewAs();
-window.addEventListener("hashchange", () => { setMenu(false); render(); });
-render();
-if (!consent) setCookies(true);
+// Start after every script (auth.js adds routes) has loaded.
+document.addEventListener("DOMContentLoaded", () => {
+  if ((viewAs.type === "creator" && !creator(viewAs.id)) || (viewAs.type === "business" && !findBiz(viewAs.id))) viewAs = { type: "guest", id: "" };
+  applyA11y();
+  fillViewAs();
+  window.addEventListener("hashchange", () => { setMenu(false); render(); });
+  render();
+  if (!consent) setCookies(true);
+});

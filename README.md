@@ -1,10 +1,18 @@
-# Guildpost (working name) — clickable demo v0.03
+# GuildPost — clickable demo v0.04
 
 A clickable prototype of a quest board where businesses post paid content quests and verified creators ("adventurers") take them on. **Everything is fictional**: no real accounts, money or uploads.
 
 Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01/)
 
-## What's new in v0.03
+The name GuildPost is likely but still needs a trademark check.
+
+## What's new in v0.04
+- **Accounts:** Merchant (business) and Adventurer (creator) sign-up in steps, with an email code check, sign in, "keep me signed in", forgot password, sign out, and a signed-out guest view. Demo accounts are listed on the sign-in page.
+- **Password rules:** 15+ characters with no forced symbols, common passwords blocked, show/hide button, strength meter. Passwords are stored only as salted PBKDF2 hashes. Repeated failures pause sign-in for 15 minutes. MFA, captcha and Sign in with Apple/Google need outside services and aren't in the demo.
+- **Business verification:** new businesses can draft quests but must verify (simulated) before publishing.
+- **XP aligned with the rank gates:** tier C XP 25 → 30, Elite threshold 30,000 → 34,000. Satisfaction is now the average of the last 50 ratings × 20. Placed creators start with the placed rank's minimum XP and quest count. The Guide has worked tables and an XP calculator.
+
+## v0.03
 - **Ranks and tiers:** Recruit (D), Novice (C), Journeyman (B), Captain (A), Elite (S). S+ quests are invite-only for Elites. Rules for stepping down, stretch quests, probation, XP and placement are on the Guide page. All numbers are first guesses to tune.
 - **Plan a quest:** suggested tier with its reasons (you can override it), deadline in days or by a fixed date, a stays-live period or "Ongoing", an "Other" content-fit option, character limits with counters, ⓘ explanations, a standard agreement preview and custom terms.
 - **Lifecycle:** Draft → Ready for review (a shareable preview) → Scheduled (the default) or Publish now → Live. A quest can be edited until someone signs; after that, changes go through a post-acceptance revision the creator must accept.
@@ -15,9 +23,9 @@ Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01
 - The menu shows your rank or plan. Old `#/post` and `#/tracker` links redirect.
 
 ## Files
-`index.html` (page shell) · `styles.css` · `data.js` (all demo data and rule numbers) · `app.js` (pages and logic) · `fonts/` (self-hosted Fraunces + Inter, OFL).
+`index.html` (page shell) · `styles.css` · `data.js` (all demo data and rule numbers) · `app.js` (pages and logic) · `accounts.js` (sign-up and sign-in) · `fonts/` (self-hosted Fraunces + Inter, OFL).
 
 ## Privacy
-Storage needs your consent: choose None, Necessary (cookie choice + accessibility settings) or All (also demo activity). Uploaded photos and drafts stay in the browser tab and are never sent anywhere.
+Storage needs your consent: choose None, Necessary (cookie choice + accessibility settings) or All (also demo activity). Uploaded photos and drafts stay in the browser tab and are never sent anywhere. Demo accounts you create are kept only with "All" storage; otherwise they disappear when you close the tab.
 
 The standard agreement is a draft template and needs attorney review before any real use.

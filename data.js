@@ -15,20 +15,26 @@ const RANKS = [
     desc: "Experienced, reliable professional and the guild's backbone: regional contracts and mentoring Recruits." },
   { id: "captain", name: "Captain", tier: "A", xp: 4000, quests: 100, sat: 90, onTime: 90, below: { tier: "B", n: 30 },
     desc: "Veteran field leader: multi-party expeditions and high-stakes bounties. Delegation tools arrive after launch." },
-  { id: "elite", name: "Elite", tier: "S", xp: 30000, quests: 300, sat: 95, onTime: 90, below: { tier: "A", n: 100 },
+  { id: "elite", name: "Elite", tier: "S", xp: 34000, quests: 300, sat: 95, onTime: 90, below: { tier: "A", n: 100 },
     desc: "Apex specialist and living legend. Takes S quests and invite-only S+ quests." }
 ];
 
 /* ---------- Quest tiers ---------- */
 const TIERS = ["D", "C", "B", "A", "S", "S+"];
 const TIER_COLORS = { D: "#7a6f74", C: "#3F6B55", B: "#2f5d7a", A: "#5B1A36", S: "#8A6516", "S+": "#221B1F" };
-const TIER_XP = { D: 10, C: 25, B: 60, A: 150, S: 400, "S+": 800 };
+/* XP per quest at par (4 stars, on time, home tier) = example pay floor / 5.
+   Rank XP thresholds are set so a creator at par reaches the XP gate on exactly the
+   same quest as the quest-count gate: 25×10 = 250; +25×30 = 1,000; +50×60 = 4,000; +200×150 = 34,000. */
+const TIER_XP = { D: 10, C: 30, B: 60, A: 150, S: 400, "S+": 800 };
+const RATING_FACTOR = { 5: 1.25, 4: 1, 3: 0.6, 2: 0.25, 1: 0.25 };
+const ONTIME_FACTOR = { ontime: 1, late: 0.5, missed: 0 };
+const ACCESS_FACTOR = { home: 1, invite: 1, "step-down": 0.5, stretch: 1.5 };
 /* Example minimum pay per tier (base + product value). Sample values. */
 const PAY_FLOOR = { D: 50, C: 150, B: 300, A: 750, S: 2000, "S+": 4000 };
 
 const CATEGORIES = {
   wine: "Wine & Tasting", food: "Food & Drink", stays: "Stays",
-  experiences: "Experiences", shops: "Local Shops", wellness: "Wellness"
+  experiences: "Experiences", shops: "Local Shops", wellness: "Wellness", other: "Other"
 };
 const NICHES = ["food", "wine", "lifestyle", "travel", "outdoors", "wellness", "luxury"];
 
@@ -49,7 +55,7 @@ const LIVE_OPTIONS = { 30: "30 days", 90: "90 days", 180: "6 months", 365: "12 m
 
 /* ---------- Plain-language explanations for the ⓘ buttons ---------- */
 const INFO = {
-  tier: "A quest's tier (D, C, B, A, S) sets which creators can take it. Each rank has a home tier: Recruit D, Novice C, Journeyman B, Captain A, Elite S. Creators one rank above can also take it after a 48-hour head start for the home rank. We suggest a tier from effort, reach, rights, risk and pay; you can change it.",
+  tier: "A quest's tier (D, C, B, A, S) sets which creators can take it. Each rank has a home tier: Recruit D, Novice C, Journeyman B, Captain A, Elite S. Creators one rank above can also take it after a 48-hour head start for the home rank, for up to 1 in 3 slots. We suggest a tier from effort, reach, rights, risk and pay; you can change it.",
   rising: "Lets strong creators one rank below this tier apply. They must meet every audience requirement and be at least 75% of the way to their next rank. You'll see a “Stretch applicant” label.",
   engagement: "How actively a creator's audience likes, comments and shares, compared with accounts of a similar size on the same platform. The 50th percentile is average; higher is better. It filters out bought followers without punishing small accounts.",
   revisions: "How many times you can ask for changes to a draft before approving. Each request must point to an item on your approval checklist.",
@@ -63,7 +69,8 @@ const INFO = {
   deadline: "Either a number of days after the creator signs, or a fixed date for time-sensitive campaigns like events.",
   custom: "Extra terms specific to this quest. They add to the standard agreement. If they conflict with its protections for payment, the kill fee, ownership, disclosure or disputes, the standard agreement wins.",
   stages: "Draft → Ready for review (a preview you can share with your team) → Scheduled → Live. Scheduling is the default so you get one more chance to catch mistakes; you can still publish now.",
-  rank: "Rank shows a creator's track record here: quests finished on time, ratings and XP. Placement lets established creators start at Novice or Journeyman after a data check."
+  rank: "Rank shows a creator's track record here. Every gate must be met: XP, quests completed, satisfaction score (average of the last 50 ratings × 20), on-time rate, and quests done at the tier below. Placement lets established creators start at Novice or Journeyman after a data check.",
+  satisfaction: "Average of your last 50 ratings (or all, if fewer) × 20. A 4.5-star average is 90. Ratings under dispute don't count until resolved. It's a gate for ranking up, separate from XP."
 };
 
 /* ---------- Businesses ---------- */
@@ -179,7 +186,7 @@ const FEATURED_CREATORS = [
     niches: ["food", "wine", "lifestyle"], audience21: 82,
     platforms: { instagram: { followers: 18400, eng: 71 }, tiktok: { followers: 9200, eng: 64 } } },
   { id: "c2", name: "Theo Park", handle: "@theorides", city: "Santa Rosa", age21: true, idVerified: true, placed: "novice",
-    xp: 60, questsDone: 3, onTime: 100, rating: 4.7, tierCounts: { C: 3 },
+    xp: 310, placementCredit: 25, questsDone: 3, onTime: 100, rating: 4.7, tierCounts: { C: 3 },
     niches: ["outdoors", "travel"], audience21: 74,
     platforms: { youtube: { followers: 3400, eng: 58 }, instagram: { followers: 2100, eng: 49 } } },
   { id: "c3", name: "Jules Ortega", handle: "@julesinwinecountry", city: "Napa", age21: true, idVerified: true,
@@ -221,3 +228,17 @@ const CREATOR_POOL = (function () {
   }
   return pool;
 })();
+
+/* ---------- Demo sign-in accounts ----------
+   Shared demo password for every sample account (never a real password). */
+const DEMO_PASSWORD = "guildpost-demo-2026";
+const DEMO_LOGINS = {
+  "brambleguard@example.com": "business:b1", "hollowmere@example.com": "business:b2", "copperladle@example.com": "business:b3",
+  "thistledown@example.com": "business:b4", "saltmeadow@example.com": "business:b5", "fernhook@example.com": "business:b6",
+  "emberglass@example.com": "business:b7",
+  "mara@example.com": "creator:c1", "theo@example.com": "creator:c2", "jules@example.com": "creator:c3",
+  "priya@example.com": "creator:c4", "sam@example.com": "creator:c5", "dana@example.com": "creator:c6"
+};
+const US_STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
+/* A tiny local stand-in for a breached-password check (the real app checks a large list). */
+const COMMON_PASSWORDS = ["password", "123456", "12345678", "123456789", "qwerty", "iloveyou", "letmein", "welcome", "admin", "abc123", "football", "monkey", "dragon", "sunshine", "princess", "passw0rd", "password1", "password123", "qwertyuiop", "1234567890", "111111111111111", "aaaaaaaaaaaaaaa", "guildpost"];
