@@ -1246,12 +1246,13 @@ function fillViewAs() {
     face = faceFor(c, 40);
     status = `${rankEmblem(st.rank.id, 30)}<div><b>${st.rank.name}</b><small>${esc(c.name)} · home tier ${st.rank.tier}</small></div>`;
   }
-  if (!isGuest()) status += `<button type="button" class="linkbtn menu-signout" data-signout>Sign out</button>`;
+  if (!isGuest()) status += `<a class="menu-settings" href="#/settings">Settings</a><button type="button" class="linkbtn menu-signout" data-signout>Sign out</button>`;
   $$(".profile-face").forEach(el => { el.innerHTML = face; });
   $$(".profile-btn, .fab-profile").forEach(a => a.setAttribute("aria-label", isGuest() ? "Sign in" : "My profile"));
   $("#menuStatus").innerHTML = status;
   document.body.classList.toggle("is-biz", isBiz());
   document.body.classList.toggle("is-guest", isGuest());
+  document.body.classList.toggle("is-user", !isGuest());
 }
 function switchView(value, silent, keep = true) {
   const [type, id] = value.split(":");
@@ -1288,7 +1289,8 @@ function updateCounters() {
 let lastPath = null;
 function render(keepScroll) {
   promoteScheduled();
-  const [path, query] = (location.hash.slice(1) || "/").split("?");
+  let [path, query] = (location.hash.slice(1) || "/").split("?");
+  path = path.split("#")[0]; // allow in-page anchors like #/guide#xp
   const params = new URLSearchParams(query || "");
   const parts = path.split("/").filter(Boolean);
   // Old addresses from earlier versions
@@ -1311,7 +1313,7 @@ function render(keepScroll) {
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.04";
+  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.05";
 
   if (parts[0] === "board") { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
   if (parts[0] === "creators") { renderRosterGrid(); bindToolbar("#rosterTools", "creators", renderRosterGrid); }

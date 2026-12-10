@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>GuildPost · Demo v0.04</title>
+  <title>GuildPost · Demo v0.05</title>
   <meta name="description" content="Clickable demo of GuildPost: a quest board where businesses hire verified creators, with written agreements and payment held until approval. All data is fictional.">
   <meta name="theme-color" content="#5B1A36">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -15,7 +15,7 @@
 <body>
   <a class="skip" href="#app">Skip to content</a>
 
-  <div class="demo-banner" role="note">Demo v0.04 · All businesses, creators, quests and numbers are fictional · No real accounts or money</div>
+  <div class="demo-banner" role="note">Demo v0.05 · All businesses, creators, quests and numbers are fictional · No real accounts or money</div>
 
   <!-- ============ Top bar ============ -->
   <header class="topbar">
@@ -34,6 +34,7 @@
         <a href="#/plan" class="plus-btn biz-only" data-tip="Plan a quest" aria-label="Plan a quest"><span aria-hidden="true">+</span></a>
         <a href="#/signin" class="guest-only signin-link">Sign in</a>
         <a href="#/join" class="guest-only btn small primary">Join</a>
+        <a href="#/settings" class="user-only settings-link" aria-label="Settings" data-tip="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
         <label class="viewas"><span>Demo: view as</span><select class="viewas-select"></select></label>
         <a href="#/me" class="profile-btn" aria-label="My profile"><span class="profile-face"></span></a>
       </div>
@@ -44,11 +45,15 @@
 
   <footer class="footer">
     <div class="footer-in">
-      <div class="footer-brand"><span class="logo-seal small" aria-hidden="true"></span><b>GuildPost</b> <span class="muted">· demo v0.04 · <a href="v0.01/">view v0.01</a></span></div>
+      <div class="footer-brand"><span class="logo-seal small" aria-hidden="true"></span><b>GuildPost</b> <span class="muted">· demo v0.05 · <a href="v0.01/">view v0.01</a></span></div>
       <div class="footer-links">
         <button type="button" class="linklike" data-open="cookies">Cookie settings</button>
         <button type="button" class="linklike" data-open="a11y">Accessibility tools</button>
         <a href="#/guide">Guide</a>
+        <a href="#/legal/privacy"><b>Privacy Policy</b></a>
+        <a href="#/legal/terms">Terms</a>
+        <a href="#/legal">Legal</a>
+        <a href="#/directory">Page directory</a>
       </div>
       <p class="muted small">Clickable prototype for feedback. Any resemblance of a fictional name to a real business or person is coincidental.</p>
     </div>
@@ -126,5 +131,8 @@
   <script src="data.js"></script>
   <script src="app.js"></script>
   <script src="accounts.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="settings.js"></script>
+  <script src="legal.js"></script>
 </body>
 </html>

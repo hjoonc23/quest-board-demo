@@ -119,9 +119,11 @@ function pageJoin() {
         <span class="btn gold">Become an Adventurer</span>
       </a>
     </div>
+    ${window.socialPrefill ? `<p class="center notice-soft">Continuing with ${esc(window.socialPrefill.provider)} as <b>${esc(window.socialPrefill.email)}</b>. Pick an account type.</p>` : `<div class="choices-social"><button type="button" class="btn" data-join-google>Continue with Google</button></div>`}
     <p class="center">Already have an account? <a href="#/signin">Sign in</a></p>
   </div>`;
 }
+document.addEventListener("click", e => { if (e.target.closest("[data-join-google]")) openSocial("Google"); });
 
 const STEPS_MERCHANT = ["Your account", "Your business", "Plan & terms"];
 const STEPS_ADVENTURER = ["Your account", "Your profile", "Your socials", "Terms"];
@@ -178,7 +180,7 @@ function pageJoinMerchant() {
           <p class="hint">Prices are still being set. Nothing is charged in the demo; in the real app you can change plans any time.</p>
         </div>
         ${agree("authorized", "I'm authorized to create this account for the business and I'm 18 or older.")}
-        ${agree("terms", `I agree to the Terms of Service and Privacy Policy <span class="muted">(drafts, not yet written)</span>.`)}
+        ${agree("terms", `I agree to the <a href="#/legal/terms" target="_blank" rel="noopener">Terms of Service</a>, <a href="#/legal/merchant" target="_blank" rel="noopener">Merchant Terms</a> and <a href="#/legal/privacy" target="_blank" rel="noopener">Privacy Policy</a> <span class="muted">(drafts)</span>.`)}
         ${agree("news", "Send me occasional product updates (optional).", false)}
         ${navButtons(true, "Create Merchant account")}
       </fieldset>
@@ -229,7 +231,7 @@ function pageJoinAdventurer() {
         ${navButtons(false)}
       </fieldset>
       <fieldset data-step="3" hidden><legend>Terms</legend>
-        ${agree("terms", `I agree to the Terms of Service, the Creator Agreement and the Privacy Policy <span class="muted">(drafts, not yet written)</span>.`)}
+        ${agree("terms", `I agree to the <a href="#/legal/terms" target="_blank" rel="noopener">Terms of Service</a>, <a href="#/legal/adventurer" target="_blank" rel="noopener">Adventurer Terms</a> and <a href="#/legal/privacy" target="_blank" rel="noopener">Privacy Policy</a> <span class="muted">(drafts)</span>.`)}
         ${agree("disclose", "I'll clearly label every sponsored post (#ad or the platform's Paid Partnership tag).")}
         ${agree("news", "Send me new quests near me and product updates (optional).", false)}
         ${navButtons(true, "Create Adventurer account")}
@@ -357,7 +359,7 @@ function validateStep(form, i) {
     const em = emailNorm(val("email"));
     if (!emailOk(em)) e.email = "Enter an email address like name@example.com.";
     const pp = passwordProblems(f.password.value, { email: em, name: val("name") });
-    if (pp.length) e.password = pp[0];
+    if (pp.length && !window.socialPrefill) e.password = pp[0];
     if (kind === "adventurer") {
       if (!f.dob.value) e.dob = "Enter your date of birth.";
       else if (age(f.dob.value) < 18) e.dob = "You must be 18 or older to join.";
@@ -417,6 +419,13 @@ function updatePlacement(form) {
 function bindSignup() {
   const form = $("#signupForm");
   connected = {};
+  const sp = window.socialPrefill;
+  if (sp) {
+    form.elements.name.value = sp.name; form.email.value = sp.email; form.email.readOnly = true;
+    form.querySelector('[data-field="password"]').hidden = true;
+    form.insertAdjacentHTML("afterbegin", `<p class="notice-soft small">Signing up with ${esc(sp.provider)} (simulated) as <b>${esc(sp.email)}</b>. No password needed; you can add one later in Settings. <button type="button" class="linkbtn" data-cancel-social>Use email and password instead</button></p>`);
+    form.querySelector("[data-cancel-social]").addEventListener("click", () => { window.socialPrefill = null; render(true); });
+  }
   showStep(form, 0);
   form.addEventListener("click", e => {
     const t = e.target;
@@ -454,9 +463,12 @@ function bindSignup() {
     const btn = form.querySelector(`fieldset[data-step="${joinStep}"] [type=submit]`);
     btn.disabled = true; btn.textContent = "Creating account…";
     const f = form.elements, kind = form.dataset.kind, email = emailNorm(f.email.value);
-    let pw;
-    try { pw = await hashPassword(f.password.value); }
-    catch (err) { toast("This browser can't create accounts securely here."); btn.disabled = false; return; }
+    let pw = {};
+    const social = window.socialPrefill;
+    if (!social) {
+      try { pw = await hashPassword(f.password.value); }
+      catch (err) { toast("This browser can't create accounts securely here."); btn.disabled = false; return; }
+    }
     f.password.value = ""; // don't keep the password in the page
     const id = (kind === "merchant" ? "ub" : "uc") + Date.now().toString(36);
     let profile;
@@ -474,8 +486,15 @@ function bindSignup() {
       if (!profile.placed) delete profile.placed;
       else { const r = rankById(profile.placed); profile.xp = r.xp; profile.placementCredit = r.quests; } // start level with others at that rank
     }
-    pending = { kind, account: { email, type: kind === "merchant" ? "business" : "creator", id, ...pw, profile, created: new Date().toISOString() },
-      code: randomCode(), expires: Date.now() + 10 * 60e3, tries: 0, sentAt: Date.now(), exists: emailTaken(email) };
+    const account = { email, type: kind === "merchant" ? "business" : "creator", id, ...pw, profile, created: new Date().toISOString() };
+    if (social) { // the provider already verified the email
+      window.socialPrefill = null;
+      account.emailVerified = true;
+      finishAccount(account);
+      if (window.mine) { mine(`${account.type}:${account.id}`).google = true; saveSettings(); }
+      return;
+    }
+    pending = { kind, account, code: randomCode(), expires: Date.now() + 10 * 60e3, tries: 0, sentAt: Date.now(), exists: emailTaken(email) };
     location.hash = "#/join/verify";
   });
 }
@@ -493,13 +512,8 @@ function bindCode() {
     if (!/^\d{6}$/.test(v)) return err("Enter the 6 digits from the email.");
     if (v !== pending.code) return err(`That code doesn't match. ${5 - pending.tries} tries left.`);
     const a = pending.account; a.emailVerified = true;
-    accounts.push(a); saveAccounts();
-    if (a.type === "business") BUSINESSES.push(a.profile); else FEATURED_CREATORS.push(a.profile);
     pending = null;
-    switchView(`${a.type}:${a.id}`, true, consent === "all");
-    toast(a.type === "business" ? "Welcome to GuildPost! Next: verify your business." : `Welcome, ${rankById(a.profile.placed || "recruit").name}! Next: verify your ID.`);
-    location.hash = a.type === "business" ? `#/business/${a.id}` : `#/creator/${a.id}`;
-    if (consent !== "all") setTimeout(() => toast("Storage is limited, so this demo account disappears when you close the tab."), 3000);
+    finishAccount(a);
   });
   document.querySelector("[data-resend]").addEventListener("click", () => {
     const wait = 30 - Math.floor((Date.now() - pending.sentAt) / 1000);
@@ -507,6 +521,15 @@ function bindCode() {
     Object.assign(pending, { code: randomCode(), expires: Date.now() + 10 * 60e3, tries: 0, sentAt: Date.now() });
     render(true); toast("New code sent");
   });
+}
+
+function finishAccount(a) {
+    accounts.push(a); saveAccounts();
+    if (a.type === "business") BUSINESSES.push(a.profile); else FEATURED_CREATORS.push(a.profile);
+    switchView(`${a.type}:${a.id}`, true, consent === "all");
+    toast(a.type === "business" ? "Welcome to GuildPost! Next: verify your business." : `Welcome, ${rankById(a.profile.placed || "recruit").name}! Next: verify your ID.`);
+    location.hash = a.type === "business" ? `#/business/${a.id}` : `#/creator/${a.id}`;
+    if (consent !== "all") setTimeout(() => toast("Storage is limited, so this demo account disappears when you close the tab."), 3000);
 }
 
 function bindSignin() {
@@ -530,7 +553,8 @@ function bindSignin() {
       const btn = form.querySelector("[type=submit]"); btn.disabled = true; btn.textContent = "Signing in…";
       let who = null;
       const acct = accounts.find(a => a.email === email);
-      if (acct) { const h = await hashPassword(pw, acct.salt); if (sameHash(h.hash, acct.hash)) who = `${acct.type}:${acct.id}`; }
+      if (acct && acct.hash) { const h = await hashPassword(pw, acct.salt); if (sameHash(h.hash, acct.hash)) who = `${acct.type}:${acct.id}`; }
+      else if (acct) await hashPassword(pw); // Google-only account: no password to match
       else {
         await hashPassword(pw); // same work either way, so timing doesn't reveal whether the account exists
         if (DEMO_LOGINS[email] && pw === DEMO_PASSWORD) who = DEMO_LOGINS[email];
@@ -542,10 +566,8 @@ function bindSignin() {
         return setErrors(form, { password: "That email and password don't match. Check both and try again." });
       }
       delete fails[email];
-      switchView(who, true, form.keep.checked);
-      const [type, id] = who.split(":");
-      toast(`Signed in as ${type === "business" ? findBiz(id).name : creator(id).name}`);
-      location.hash = params().get("next") || (type === "business" ? `#/business/${id}` : "#/board");
+      if (window.needsMfa && needsMfa(who)) return startMfa(who, form.keep.checked, params().get("next"));
+      finishSignIn(who, form.keep.checked, params().get("next"));
     });
   }
   const rf = $("#resetForm");
@@ -570,7 +592,7 @@ function bindSignin() {
     toast("Password changed. You're signed in."); location.hash = acct.type === "business" ? `#/business/${acct.id}` : "#/board";
   });
   $$("[data-fill]").forEach(b => b.addEventListener("click", () => { const f = $("#signinForm"); f.email.value = b.dataset.fill; f.password.value = DEMO_PASSWORD; f.password.focus(); }));
-  $$("[data-social]").forEach(b => b.addEventListener("click", () => toast(`Sign in with ${b.dataset.social} arrives in the test app`)));
+  $$("[data-social]").forEach(b => b.addEventListener("click", () => b.dataset.social === "Google" ? openSocial("Google") : toast("Sign in with Apple arrives in the test app")));
 }
 const params = () => new URLSearchParams(location.hash.split("?")[1] || "");
 

@@ -1,5 +1,5 @@
 /* ============================================================
-   GuildPost demo v0.04 — styles
+   GuildPost demo v0.05 — styles
    Brand: Vintage palette and Fraunces + Inter (Brand identity, round 1).
    Sizes use rem so the text-size tool scales the whole page.
    ============================================================ */
@@ -671,4 +671,65 @@ code { background: var(--paper-2); padding: .1rem .35rem; border-radius: .3rem; 
   .stepper li { font-size: 0; padding-right: .3rem; }
   .stepper li span { font-size: .78rem; }
   .stepper li.now { font-size: .85rem; padding-right: .7rem; }
+}
+
+/* ============================================================
+   v0.05: settings, two-step verification, legal pages, directory
+   ============================================================ */
+.user-only { display: none !important; }
+body.is-user .user-only { display: inline-grid !important; }
+.settings-link { place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; color: var(--wine); }
+.settings-link:hover { background: var(--paper-2); }
+.menu-settings { font-weight: 600; margin-left: auto; font-size: .85rem; }
+.menu-settings + .menu-signout { margin-left: .75rem; }
+.choices-social { text-align: center; margin-bottom: 1rem; }
+
+.settings-layout, .legal-layout { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.settings-nav, .legal-nav { position: sticky; top: 5.5rem; display: flex; flex-direction: column; gap: .2rem; }
+.settings-nav a, .legal-nav a { padding: .55rem .8rem; border-radius: .6rem; text-decoration: none; color: var(--ink); font-size: .92rem; }
+.settings-nav a:hover, .legal-nav a:hover { background: var(--paper-2); }
+.settings-nav a.on, .legal-nav a.on { background: var(--wine); color: #fff; font-weight: 600; }
+.method-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.method-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; border: 1px solid var(--line); border-radius: .75rem; padding: .6rem .9rem; }
+.method-list li b { min-width: 9rem; }
+.method-list li span { flex: 1; color: var(--mute); font-size: .9rem; }
+.danger-zone { border-color: #e7b9ae; }
+.notify-table td:not(:first-child), .notify-table th:not(:first-child) { text-align: center; width: 5rem; }
+.notify-table input { width: 1.2rem; height: 1.2rem; accent-color: var(--wine); }
+.setup-steps { padding-left: 1.2rem; }
+.setup-steps > li { margin-bottom: 1rem; }
+.qr { width: 13rem; max-width: 100%; margin: .75rem 0; background: #fff; border: 1px solid var(--line); border-radius: .75rem; padding: .25rem; }
+.qr svg { display: block; width: 100%; height: auto; }
+.key code { font-size: 1rem; letter-spacing: .08em; word-break: break-all; }
+.modal-back { position: fixed; inset: 0; z-index: 80; background: rgba(34,27,31,.45); display: grid; place-items: center; padding: 1rem; }
+.modal { width: min(30rem, 100%); max-height: 90vh; overflow: auto; margin: 0; box-shadow: var(--shadow-lg); }
+.modal h2 { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: 0; }
+.codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; margin: 1rem 0; }
+.codes code { display: block; text-align: center; font-size: 1rem; padding: .4rem; }
+.modal .inline-check { margin: 1rem 0 .75rem; }
+
+.legal-body h2 { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.legal-body h2:first-of-type { margin-top: 1.5rem; }
+.legal-body h3 { margin: 1.25rem 0 .35rem; font-size: 1.05rem; }
+.legal-body p, .legal-body li { line-height: 1.6; }
+.summary { background: var(--paper); border-left: 4px solid var(--gold); padding: .75rem 1rem; border-radius: 0 .6rem .6rem 0; }
+.legal-draft { background: #fff8e6; border: 1px dashed var(--gold); border-radius: .75rem; padding: .75rem 1rem; margin: 1rem 0; font-size: .9rem; }
+.attorney-note { background: #f1ecf6; border: 1px solid #d9cde6; border-radius: .75rem; padding: .75rem 1rem; margin-top: 1.5rem; font-size: .88rem; }
+.ph { background: #fde9c4; color: #6b4e0f; border-radius: .3rem; padding: 0 .3rem; font-size: .9em; white-space: nowrap; }
+.legal-index { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.legal-index a { display: flex; flex-direction: column; gap: .2rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.2rem; text-decoration: none; color: var(--ink); box-shadow: var(--shadow); }
+.legal-index a:hover { border-color: var(--wine); }
+.legal-index span { color: var(--mute); font-size: .9rem; }
+.directory { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.directory .card { margin: 0; }
+.directory ul { padding-left: 1.1rem; margin: 0; }
+.directory li { margin: .35rem 0; }
+.footer-links { flex-wrap: wrap; }
+
+@media (max-width: 1100px) { .directory { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .settings-layout, .legal-layout { grid-template-columns: minmax(0, 1fr); }
+  .settings-nav, .legal-nav { position: static; flex-direction: row; overflow-x: auto; gap: .35rem; padding-bottom: .25rem; }
+  .settings-nav a, .legal-nav a { white-space: nowrap; border: 1px solid var(--line); background: var(--white); }
+  .directory { grid-template-columns: minmax(0, 1fr); }
 }
