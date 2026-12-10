@@ -10,6 +10,7 @@ The name GuildPost is likely but still needs a trademark check.
 - **Accounts:** Merchant (business) and Adventurer (creator) sign-up in steps, with an email code check, sign in, "keep me signed in", forgot password, sign out, and a signed-out guest view. Demo accounts are listed on the sign-in page.
 - **Password rules:** 15+ characters with no forced symbols, common passwords blocked, show/hide button, strength meter. Passwords are stored only as salted PBKDF2 hashes. Repeated failures pause sign-in for 15 minutes. MFA, captcha and Sign in with Apple/Google need outside services and aren't in the demo.
 - **Business verification:** new businesses can draft quests but must verify (simulated) before publishing.
+- **Different-businesses gate, scaled to availability:** ranking up needs quests from several different businesses at the tier you work at. The number needed is the smaller of a target (Novice 5, Journeyman 10, Captain 20, Elite 40) and half the businesses posting at that tier nearby, with a minimum of 2. All of it is set in `BUSINESS_GATE` in data.js and will be reviewed after launch.
 - **XP aligned with the rank gates:** tier C XP 25 → 30, Elite threshold 30,000 → 34,000. Satisfaction is now the average of the last 50 ratings × 20. Placed creators start with the placed rank's minimum XP and quest count. The Guide has worked tables and an XP calculator.
 
 ## v0.03

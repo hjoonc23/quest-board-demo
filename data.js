@@ -26,6 +26,15 @@ const TIER_COLORS = { D: "#7a6f74", C: "#3F6B55", B: "#2f5d7a", A: "#5B1A36", S:
    Rank XP thresholds are set so a creator at par reaches the XP gate on exactly the
    same quest as the quest-count gate: 25×10 = 250; +25×30 = 1,000; +50×60 = 4,000; +200×150 = 34,000. */
 const TIER_XP = { D: 10, C: 30, B: 60, A: 150, S: 400, "S+": 800 };
+/* Different-businesses gate, scaled to availability.
+   Needed = the smaller of the target and share × businesses available, never below the floor
+   (or below the number available, if that's smaller).
+   "Available" = verified businesses in the creator's area that posted quests at the tier the
+   creator works at (the tier below the next rank) in the last 12 months.
+   All numbers are settings to revisit after launch. */
+const BUSINESS_GATE = { targets: { novice: 5, journeyman: 10, captain: 20, elite: 40 }, share: 0.5, floor: 2, windowMonths: 12 };
+/* Sample availability for the pilot region (invented for the demo, not real data). */
+const DEMO_AVAILABILITY = { D: 60, C: 34, B: 18, A: 9, S: 3 };
 const RATING_FACTOR = { 5: 1.25, 4: 1, 3: 0.6, 2: 0.25, 1: 0.25 };
 const ONTIME_FACTOR = { ontime: 1, late: 0.5, missed: 0 };
 const ACCESS_FACTOR = { home: 1, invite: 1, "step-down": 0.5, stretch: 1.5 };
@@ -70,6 +79,7 @@ const INFO = {
   custom: "Extra terms specific to this quest. They add to the standard agreement. If they conflict with its protections for payment, the kill fee, ownership, disclosure or disputes, the standard agreement wins.",
   stages: "Draft → Ready for review (a preview you can share with your team) → Scheduled → Live. Scheduling is the default so you get one more chance to catch mistakes; you can still publish now.",
   rank: "Rank shows a creator's track record here. Every gate must be met: XP, quests completed, satisfaction score (average of the last 50 ratings × 20), on-time rate, and quests done at the tier below. Placement lets established creators start at Novice or Journeyman after a data check.",
+  businesses: "How many different businesses you've completed quests for at the tier you work at. The number needed grows with how many businesses are posting at your tier near you, so a quiet area never blocks you unfairly. It stops one friendly business from inflating anyone's rank.",
   satisfaction: "Average of your last 50 ratings (or all, if fewer) × 20. A 4.5-star average is 90. Ratings under dispute don't count until resolved. It's a gate for ranking up, separate from XP."
 };
 
@@ -182,27 +192,27 @@ const QUESTS = [
    rating is the median business rating (satisfaction score = rating × 20). */
 const FEATURED_CREATORS = [
   { id: "c1", name: "Mara Ellison", handle: "@maraeatsnorthbay", city: "Petaluma", age21: true, idVerified: true,
-    xp: 1400, questsDone: 58, onTime: 96, rating: 4.9, tierCounts: { D: 22, C: 28, B: 8 },
+    bizByTier: { D: 6, C: 11, B: 3 }, xp: 1400, questsDone: 58, onTime: 96, rating: 4.9, tierCounts: { D: 22, C: 28, B: 8 },
     niches: ["food", "wine", "lifestyle"], audience21: 82,
     platforms: { instagram: { followers: 18400, eng: 71 }, tiktok: { followers: 9200, eng: 64 } } },
   { id: "c2", name: "Theo Park", handle: "@theorides", city: "Santa Rosa", age21: true, idVerified: true, placed: "novice",
-    xp: 310, placementCredit: 25, questsDone: 3, onTime: 100, rating: 4.7, tierCounts: { C: 3 },
+    xp: 310, placementCredit: 25, bizByTier: { C: 2 }, questsDone: 3, onTime: 100, rating: 4.7, tierCounts: { C: 3 },
     niches: ["outdoors", "travel"], audience21: 74,
     platforms: { youtube: { followers: 3400, eng: 58 }, instagram: { followers: 2100, eng: 49 } } },
   { id: "c3", name: "Jules Ortega", handle: "@julesinwinecountry", city: "Napa", age21: true, idVerified: true,
-    xp: 5200, questsDone: 132, onTime: 93, rating: 4.8, tierCounts: { D: 20, C: 40, B: 52, A: 20 },
+    bizByTier: { D: 5, C: 9, B: 12, A: 4 }, xp: 5200, questsDone: 132, onTime: 93, rating: 4.8, tierCounts: { D: 20, C: 40, B: 52, A: 20 },
     niches: ["wine", "luxury", "travel", "lifestyle"], audience21: 88,
     platforms: { instagram: { followers: 64000, eng: 66 }, tiktok: { followers: 41000, eng: 72 } } },
   { id: "c4", name: "Priya Nandakumar", handle: "@priyaslowliving", city: "Fairfield", age21: true, idVerified: false,
-    xp: 20, questsDone: 2, onTime: 100, rating: 5.0, tierCounts: { D: 2 },
+    bizByTier: { D: 1 }, xp: 20, questsDone: 2, onTime: 100, rating: 5.0, tierCounts: { D: 2 },
     niches: ["wellness", "lifestyle", "food"], audience21: 61,
     platforms: { tiktok: { followers: 1300, eng: 81 } } },
   { id: "c5", name: "Sam Whitfield", handle: "@samsaysgo", city: "Vallejo", age21: false, idVerified: true,
-    xp: 70, questsDone: 9, onTime: 80, rating: 4.3, tierCounts: { D: 9 },
+    bizByTier: { D: 3 }, xp: 70, questsDone: 9, onTime: 80, rating: 4.3, tierCounts: { D: 9 },
     niches: ["food", "outdoors"], audience21: 35,
     platforms: { tiktok: { followers: 12500, eng: 22 } } },
   { id: "c6", name: "Dana Reyes", handle: "@danaharvests", city: "Sonoma", age21: true, idVerified: true,
-    xp: 34000, questsDone: 318, onTime: 98, rating: 4.9, tierCounts: { D: 20, C: 40, B: 80, A: 138, S: 40 },
+    bizByTier: { D: 5, C: 8, B: 12, A: 15, S: 3 }, xp: 34000, questsDone: 318, onTime: 98, rating: 4.9, tierCounts: { D: 20, C: 40, B: 80, A: 138, S: 40 },
     niches: ["wine", "travel", "food"], audience21: 91,
     platforms: { youtube: { followers: 128000, eng: 77 }, instagram: { followers: 52000, eng: 63 } } }
 ];

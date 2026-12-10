@@ -147,6 +147,13 @@ const me = () => viewAs.type === "creator" ? creator(viewAs.id) : null;
 // Satisfaction score = average of the last 50 ratings x 20 (the demo keeps a running average).
 const sat = c => Math.round((c.rating || 0) * 20);
 
+/* Different businesses needed for rank r, scaled to how many are available. */
+function businessesNeeded(r, available = DEMO_AVAILABILITY[r.below ? r.below.tier : "D"] || 0) {
+  const g = BUSINESS_GATE, target = g.targets[r.id];
+  if (!target) return 0;
+  const scaled = Math.min(target, Math.ceil(g.share * available));
+  return Math.min(available, Math.max(g.floor, scaled));
+}
 function gatesFor(c, r) {
   const g = [
     { label: `${r.xp.toLocaleString()} XP`, have: `${c.xp.toLocaleString()} XP`, pass: c.xp >= r.xp },
@@ -155,6 +162,9 @@ function gatesFor(c, r) {
   ];
   if (r.sat) g.push({ label: `Satisfaction score ${r.sat}+`, have: `${sat(c)}`, pass: sat(c) >= r.sat });
   if (r.onTime) g.push({ label: `On-time rate ${r.onTime}%+`, have: `${c.onTime}%`, pass: c.onTime >= r.onTime });
+  const nb = businessesNeeded(r);
+  const nbHave = (c.bizByTier || {})[r.below ? r.below.tier : "D"] || 0;
+  if (nb) g.push({ label: `${nb} different businesses at tier ${r.below.tier}`, have: `${nbHave}`, pass: nbHave >= nb, info: "businesses" });
   if (r.below) g.push({ label: `${r.below.n}+ tier ${r.below.tier} quests`, have: `${(c.tierCounts || {})[r.below.tier] || 0}`, pass: ((c.tierCounts || {})[r.below.tier] || 0) >= r.below.n });
   return g;
 }
@@ -643,7 +653,7 @@ function pageCreator(id) {
           <div class="card-head"><h2>${st.next ? `Progress to ${st.next.name}` : "Highest rank reached"}</h2>${st.next ? rankEmblem(st.next.id, 28) : ""}</div>
           ${st.next ? `<div class="xpbar" role="progressbar" aria-valuenow="${Math.round(st.progress * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="XP progress"><span style="width:${Math.round(st.progress * 100)}%"></span></div>
           <p class="small muted">${Math.round(st.progress * 100)}% of the XP needed. Every gate below must also be met.</p>
-          <ul class="checks">${gates.map(g => `<li class="${g.pass ? "pass" : "fail"}">${esc(g.label)} <span class="muted">(now: ${esc(g.have)})</span></li>`).join("")}</ul>` : `<p>${esc(st.rank.desc)}</p>`}
+          <ul class="checks">${gates.map(g => `<li class="${g.pass ? "pass" : "fail"}">${esc(g.label)} ${g.info ? info(g.info) : ""} <span class="muted">(now: ${esc(g.have)})</span></li>`).join("")}</ul>` : `<p>${esc(st.rank.desc)}</p>`}
           <a class="small" href="#/guide#xp">How ranks and XP work</a>
         </div>
         <div class="card">
@@ -1106,7 +1116,15 @@ function pageGuide() {
         <li><b>XP</b> adds quests when quality slips. Below-par ratings, late deliveries and step-downs all mean more quests before the XP gate is met.</li>
         <li><b>Satisfaction</b> is the ceiling. A creator who averages 4.3★ can keep earning XP forever and still not become a Captain (4.5★ needed). This is what keeps Elite rare.</li>
         <li><b>On-time rate</b> and <b>tier below</b> stop people ranking up on step-downs or late work.</li>
+        <li><b>Different businesses</b> stops one friendly business from inflating someone's rank. It scales with how many businesses are posting near you, so a quiet area doesn't hold you back.</li>
       </ul>
+      <h3>Different businesses, scaled to availability</h3>
+      <p>Counted at the tier you work at: to become a Captain, it's different businesses you've done tier B quests for. Needed = the smaller of the target and half the businesses available, but at least ${BUSINESS_GATE.floor} (or all of them, if fewer than ${BUSINESS_GATE.floor} are available). "Available" means verified businesses near you that posted quests at the tier you work at in the last ${BUSINESS_GATE.windowMonths} months.</p>
+      <div class="table-wrap"><table class="xp-table">
+        <thead><tr><th>Rank</th><th>Target</th><th>Businesses available (sample)</th><th>Needed now</th><th>In a quiet area (3 available)</th></tr></thead>
+        <tbody>${RANKS.slice(1).map(r => `<tr><td>${r.name}</td><td>${BUSINESS_GATE.targets[r.id]}</td><td>${DEMO_AVAILABILITY[r.below.tier]} at tier ${r.below.tier}</td><td>${businessesNeeded(r)}</td><td>${businessesNeeded(r, 3)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      <p class="small muted">Availability numbers are invented for the demo. The real figure is recalculated monthly for each creator's area.</p>
       <div class="table-wrap"><table class="xp-table">
         <caption>Worked examples: total quests to reach each rank from Recruit</caption>
         <thead><tr><th>Creator</th><th>Novice</th><th>Journeyman</th><th>Captain</th><th>Elite</th></tr></thead>
@@ -1118,7 +1136,8 @@ function pageGuide() {
           <tr><td>Top: 80% 5★, 20% 4★ (4.8★), always on time</td><td>25</td><td>50</td><td>100</td><td>300</td></tr>
         </tbody>
       </table></div>
-      <p class="small muted">Try your own mix below. Times assume a steady pace; real pace depends on how many quests are posted in your tier.</p>
+      <p class="small"><b>Rules can change.</b> Every number here is a starting point we'll review with real data after launch. Changes are announced in advance, and a rank you've earned is never taken away.</p>
+      <p class="small muted">Try your own mix below. The calculator leaves out the different-businesses gate. Times assume a steady pace; real pace depends on how many quests are posted in your tier.</p>
       <form class="card form xp-calc" id="xpCalc" onsubmit="return false">
         <h3>XP calculator</h3>
         <div class="row3">
@@ -1382,8 +1401,13 @@ function trackerAction(qid, cid, act, extra) {
       const before = standing(c).rank;
       const counts = Object.assign({}, c.tierCounts); counts[q.tier] = (counts[q.tier] || 0) + 1;
       const n = c.questsDone + 1;
+      // Different businesses are counted per tier.
+      const bizIds = Object.assign({}, c.bizIds), seen = (bizIds[q.tier] || []).slice(), newBiz = !seen.includes(q.businessId);
+      if (newBiz) seen.push(q.businessId);
+      bizIds[q.tier] = seen;
+      const bizByTier = Object.assign({}, c.bizByTier); if (newBiz) bizByTier[q.tier] = (bizByTier[q.tier] || 0) + 1;
       const ratingNew = Math.round(((c.rating * c.questsDone + (t.rating || 5)) / n) * 10) / 10;
-      saveCreator(cid, { xp: c.xp + xp, questsDone: n, tierCounts: counts, rating: ratingNew, onTime: Math.round((c.onTime * c.questsDone + 100) / n) });
+      saveCreator(cid, { bizIds, bizByTier, xp: c.xp + xp, questsDone: n, tierCounts: counts, rating: ratingNew, onTime: Math.round((c.onTime * c.questsDone + 100) / n) });
       const after = standing(creator(cid)).rank;
       t.log.push(`Payment of ${money(q.pay.base)} released. ${first} earned ${xp} XP.`);
       toast(after.id !== before.id ? `Rank up! ${first} is now a ${after.name}.` : `+${xp} XP for ${first}`);
