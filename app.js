@@ -396,7 +396,7 @@ function pageHome() {
         <p class="lead">Post a content campaign in minutes. Every creator's social accounts and ID are verified, every agreement is in writing, and payment is held until you approve the content.</p>
         <div class="cta-row">
           <a class="btn primary lg" href="#/plan" data-as-business>Plan your first quest</a>
-          <a class="btn ghost lg" href="#creators">I'm a creator →</a>
+          <a class="btn ghost lg" href="#/" data-scroll="#creators">I'm a creator →</a>
         </div>
         <ul class="trust-row"><li>Verified accounts</li><li>Written agreements</li><li>Payment held until approval</li></ul>
       </div>
@@ -434,7 +434,7 @@ function pageHome() {
     <p class="muted small">Pilot region for this demo: Napa, Sonoma and Solano counties.</p>
   </section>
 
-  <section class="creator-band" id="creators">
+  <section class="creator-band" id="creators" tabindex="-1">
     <div class="wrap creator-grid">
       <div>
         <p class="eyebrow light">For creators</p>
@@ -1486,10 +1486,20 @@ document.addEventListener("click", e => {
   if (e.target.closest("#menuPanel a")) setMenu(false);
   if (!e.target.closest(".share")) $$(".share-menu").forEach(m => { m.hidden = true; });
 
-  const el = e.target.closest("[data-open],[data-close],[data-info],[data-toggle],[data-share],[data-copy],[data-apply],[data-act],[data-rev],[data-switch],[data-signout],[data-verify-biz],[data-publish],[data-use-suggested],[data-verify-id],[data-as-business],[data-as-creator]");
+  const el = e.target.closest("[data-open],[data-close],[data-info],[data-toggle],[data-share],[data-copy],[data-apply],[data-act],[data-rev],[data-switch],[data-signout],[data-verify-biz],[data-publish],[data-use-suggested],[data-verify-id],[data-as-business],[data-as-creator],[data-scroll]");
   if (!el) return;
   const parts = location.hash.split("?")[0].split("/");
-  if (el.dataset.open === "cookies") setCookies(true);
+  if (el.dataset.scroll) {
+    // In-page jump: a plain #id link would be read by the router as a page path.
+    e.preventDefault();
+    const target = $(el.dataset.scroll);
+    if (target) {
+      const still = a11y.rm || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+      target.focus({ preventScroll: true });
+    }
+  }
+  else if (el.dataset.open === "cookies") setCookies(true);
   else if (el.dataset.open === "a11y") setA11y(true);
   else if (el.dataset.close === "a11y") { setA11y(false); a11yBtn.focus(); }
   else if (el.hasAttribute("data-info")) {
