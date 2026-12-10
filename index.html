@@ -2,42 +2,123 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quest Board (working name) — Demo</title>
-  <meta name="description" content="Clickable demo of a guild-themed quest board connecting content creators and businesses. All data is fictional.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Guildpost (working name) · Demo v0.02</title>
+  <meta name="description" content="Clickable demo of Guildpost: a quest board where businesses hire verified creators, with written agreements and payment held until approval. All data is fictional.">
+  <meta name="theme-color" content="#5B1A36">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Demo notice: shown on every page -->
-  <div class="demo-banner">
-    Demo only. All businesses, creators, quests and numbers are fictional. No real accounts or money.
-  </div>
+  <a class="skip" href="#app">Skip to content</a>
 
+  <div class="demo-banner" role="note">Demo v0.02 · All businesses, creators, quests and numbers are fictional · No real accounts or money</div>
+
+  <!-- ============ Top bar ============ -->
   <header class="topbar">
-    <a href="#/" class="brand">
-      <span class="brand-mark">⚔</span>
-      <span>Quest Board <small>working name</small></span>
-    </a>
-    <nav class="nav">
-      <a href="#/board">Quest Board</a>
-      <a href="#/post">Post a Quest</a>
-      <a href="#/roster">Roster</a>
-      <a href="#/plans">Plans</a>
-      <a href="#/guide">Guide</a>
-    </nav>
-    <!-- Lets a viewer see the app as a sample creator or business -->
-    <div class="viewas">
-      <label for="viewas">Viewing as</label>
-      <select id="viewas"></select>
+    <div class="topbar-in">
+      <a href="#/" class="logo" aria-label="Guildpost home">
+        <span class="logo-seal" aria-hidden="true"></span>
+        <span class="logo-word">Guildpost<small>working name</small></span>
+      </a>
+      <nav class="nav-desktop" aria-label="Main">
+        <a href="#/board">Quest Board</a>
+        <a href="#/creators">Creators</a>
+        <a href="#/plans">Plans</a>
+        <a href="#/guide">Guide</a>
+      </nav>
+      <div class="top-actions">
+        <a href="#/plan" class="plus-btn biz-only" data-tip="Plan a quest" aria-label="Plan a quest"><span aria-hidden="true">+</span></a>
+        <label class="viewas"><span>Viewing as</span><select class="viewas-select"></select></label>
+        <a href="#/me" class="profile-btn" aria-label="My profile"><span class="profile-face"></span></a>
+      </div>
     </div>
   </header>
 
   <main id="app" tabindex="-1"></main>
 
   <footer class="footer">
-    <p>Clickable prototype for feedback. Napa · Sonoma · Solano pilot concept.</p>
-    <p>Any resemblance of a fictional name to a real business or person is coincidental.</p>
+    <div class="footer-in">
+      <div class="footer-brand"><span class="logo-seal small" aria-hidden="true"></span><b>Guildpost</b> <span class="muted">· demo v0.02 · <a href="v0.01/">view v0.01</a></span></div>
+      <div class="footer-links">
+        <button type="button" class="linklike" data-open="cookies">Cookie settings</button>
+        <button type="button" class="linklike" data-open="a11y">Accessibility tools</button>
+        <a href="#/guide">Guide</a>
+      </div>
+      <p class="muted small">Clickable prototype for feedback. Any resemblance of a fictional name to a real business or person is coincidental.</p>
+    </div>
   </footer>
+
+  <!-- ============ Floating buttons ============ -->
+  <!-- Left: accessibility tools above back-to-top -->
+  <div class="fab-stack fab-left">
+    <button type="button" class="fab" id="a11yBtn" aria-label="Accessibility tools" aria-expanded="false" aria-controls="a11yPanel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2" fill="currentColor"/><path d="M4 8.5c2.6.8 5.3 1.2 8 1.2s5.4-.4 8-1.2M12 9.7v4.6m0 0-3.2 6.2M12 14.3l3.2 6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button type="button" class="fab" id="topBtn" aria-label="Back to top">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  <!-- Right (mobile only): plan a quest, profile, menu -->
+  <div class="fab-stack fab-right">
+    <a href="#/plan" class="fab fab-plus biz-only" aria-label="Plan a quest"><span aria-hidden="true">+</span></a>
+    <a href="#/me" class="fab fab-profile" aria-label="My profile"><span class="profile-face"></span></a>
+    <button type="button" class="fab fab-menu" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="menuPanel">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button>
+  </div>
+
+  <!-- Mobile menu: opens up and to the left of the floating buttons -->
+  <nav class="menu-panel" id="menuPanel" aria-label="Main menu" hidden>
+    <a href="#/">Home</a>
+    <a href="#/board">Quest Board</a>
+    <a href="#/creators">Creators</a>
+    <a href="#/plan" class="biz-only">Plan a quest</a>
+    <a href="#/plans">Plans</a>
+    <a href="#/guide">Guide</a>
+    <label class="menu-viewas"><span>Viewing as</span><select class="viewas-select"></select></label>
+  </nav>
+
+  <!-- Accessibility tools -->
+  <div class="panel a11y-panel" id="a11yPanel" role="dialog" aria-labelledby="a11yTitle" hidden>
+    <div class="panel-head"><h2 id="a11yTitle">Accessibility tools</h2><button type="button" class="icon-x" data-close="a11y" aria-label="Close accessibility tools">×</button></div>
+    <div class="a11y-row">
+      <span id="tsLabel">Text size</span>
+      <div class="seg" role="group" aria-labelledby="tsLabel">
+        <button type="button" data-ts="1" aria-label="Normal text">A</button>
+        <button type="button" data-ts="1.15" aria-label="Larger text" class="ts2">A</button>
+        <button type="button" data-ts="1.3" aria-label="Largest text" class="ts3">A</button>
+      </div>
+    </div>
+    <label class="a11y-row switch"><span>High contrast</span><input type="checkbox" data-a11y="hc"></label>
+    <label class="a11y-row switch"><span>Underline all links</span><input type="checkbox" data-a11y="ul"></label>
+    <label class="a11y-row switch"><span>Extra text spacing</span><input type="checkbox" data-a11y="sp"></label>
+    <label class="a11y-row switch"><span>Reduce motion</span><input type="checkbox" data-a11y="rm"></label>
+    <button type="button" class="btn small" id="a11yReset">Reset</button>
+    <p class="muted small">Saved only if you allow necessary storage in Cookie settings.</p>
+  </div>
+
+  <!-- Cookie / storage choices -->
+  <div class="panel cookie-panel" id="cookiePanel" role="dialog" aria-labelledby="cookieTitle" hidden>
+    <h2 id="cookieTitle">Your storage choices</h2>
+    <p>Guildpost uses no tracking or advertising cookies. This demo only stores data in your own browser so it can work.</p>
+    <ul class="cookie-opts">
+      <li><b>Necessary only:</b> remembers this choice and your accessibility settings.</li>
+      <li><b>All:</b> also remembers your demo activity: who you're viewing as, quests you plan, progress and gear.</li>
+      <li><b>None:</b> stores nothing. The demo still works but forgets everything when you leave, and this message returns next visit.</li>
+    </ul>
+    <div class="cookie-btns">
+      <button type="button" class="btn" data-consent="none">None</button>
+      <button type="button" class="btn" data-consent="necessary">Necessary only</button>
+      <button type="button" class="btn primary" data-consent="all">Accept all</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="data.js"></script>
   <script src="app.js"></script>

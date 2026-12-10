@@ -6,10 +6,14 @@
 /* Creator ranks, lowest to highest. Titles are draft names. */
 const RANKS = ["F", "E", "D", "C", "B", "A", "S"];
 const RANK_TITLES = {
-  F: "Recruit", E: "Recruit",
-  D: "Journeyman", C: "Journeyman",
-  B: "Officer", A: "Officer",
-  S: "Elite"
+  F: "Recruit", E: "Apprentice", D: "Journeyman", C: "Adept",
+  B: "Veteran", A: "Champion", S: "Laureate"
+};
+/* Rank badge colours (from Brand identity, round 1). The letter always shows,
+   so colour is never the only cue. */
+const RANK_COLORS = {
+  F: "#7a6f74", E: "#8a7a52", D: "#4f6d8a", C: "#3F6B55",
+  B: "#2f5d7a", A: "#5B1A36", S: "#8A6516"
 };
 /* XP needed to reach each rank (sample values for the demo). */
 const RANK_XP = { F: 0, E: 100, D: 300, C: 700, B: 1500, A: 3000, S: 6000 };
@@ -27,6 +31,10 @@ const CATEGORIES = {
   wellness: "Wellness"
 };
 
+/* Industries shown on the homepage: the platform is for every vertical. */
+const VERTICALS = ["Food & drink", "Wine & spirits", "Hospitality", "Retail", "Beauty", "Wellness & fitness",
+  "Outdoor", "Home & garden", "Books", "Local services", "Events", "Pets"];
+
 const PLATFORMS = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
 
 const USAGE_RIGHTS = {
@@ -40,25 +48,25 @@ const USAGE_RIGHTS = {
 /* ---------- Businesses ---------- */
 const BUSINESSES = [
   { id: "b1", name: "Brambleguard Cellars", category: "wine", city: "Sonoma Valley",
-    plan: "Merchant League", verified: ["Business registration", "ABC license", "Owner ID"],
+    plan: "Pro", verified: ["Business registration", "ABC license", "Owner ID"],
     rating: 4.8, questsPosted: 14, about: "Small family winery with a cave tasting room and a 40-year-old Zinfandel block." },
   { id: "b2", name: "Hollowmere Estate", category: "wine", city: "Napa",
-    plan: "Grand Guild", verified: ["Business registration", "ABC license", "Owner ID"],
+    plan: "Enterprise", verified: ["Business registration", "ABC license", "Owner ID"],
     rating: 4.6, questsPosted: 31, about: "Hillside estate known for sunset terrace tastings and a wine club." },
   { id: "b3", name: "The Copper Ladle", category: "food", city: "Healdsburg",
-    plan: "Merchant", verified: ["Business registration", "Owner ID"],
+    plan: "Plus", verified: ["Business registration", "Owner ID"],
     rating: 4.9, questsPosted: 6, about: "Farm-to-table bistro. Seasonal menu, wood-fired oven." },
   { id: "b4", name: "Thistledown Inn", category: "stays", city: "Calistoga",
-    plan: "Merchant League", verified: ["Business registration", "Owner ID"],
+    plan: "Pro", verified: ["Business registration", "Owner ID"],
     rating: 4.7, questsPosted: 9, about: "Nine-room inn near the hot springs, with garden breakfasts." },
   { id: "b5", name: "Saltmeadow Olive Mill", category: "shops", city: "Suisun Valley",
-    plan: "Merchant", verified: ["Business registration", "Owner ID"],
+    plan: "Plus", verified: ["Business registration", "Owner ID"],
     rating: 4.5, questsPosted: 4, about: "Small-batch olive oil and a tasting bar on a working farm." },
   { id: "b6", name: "Fernhook Trail Co.", category: "experiences", city: "Glen Ellen",
-    plan: "Merchant", verified: ["Business registration", "Owner ID"],
+    plan: "Plus", verified: ["Business registration", "Owner ID"],
     rating: 4.4, questsPosted: 3, about: "Guided e-bike tours through vineyard back roads." },
   { id: "b7", name: "Emberglass Mineral Spa", category: "wellness", city: "Calistoga",
-    plan: "Merchant League", verified: ["Business registration", "Owner ID"],
+    plan: "Pro", verified: ["Business registration", "Owner ID"],
     rating: 4.6, questsPosted: 7, about: "Mud baths and mineral pools in a restored 1920s bathhouse." }
 ];
 
@@ -160,7 +168,7 @@ const FEATURED_CREATORS = [
     platforms: { instagram: { followers: 64000, eng: 66 }, tiktok: { followers: 41000, eng: 72 } },
     audience21: 88, coins: 1250,
     avatar: { skin: "#8d5a3b", hair: "#3a2414", hairStyle: "curly", outfit: "#2d3e5c" },
-    gear: { cloak: "cloak-wine", head: "head-circlet", badge: "badge-grape" } },
+    gear: { cloak: "cloak-wine", head: "head-circlet", badge: "badge-grape" }, officer: true },
   { id: "c4", name: "Priya Nandakumar", handle: "@priyaslowliving", city: "Fairfield", age21: true,
     xp: 60, questsDone: 2, onTime: 100, rating: 5.0, niches: ["wellness", "lifestyle", "food"],
     platforms: { tiktok: { followers: 1300, eng: 81 } },
@@ -178,7 +186,7 @@ const FEATURED_CREATORS = [
     platforms: { youtube: { followers: 128000, eng: 77 }, instagram: { followers: 52000, eng: 63 } },
     audience21: 91, coins: 2600,
     avatar: { skin: "#c68863", hair: "#6b4a2b", hairStyle: "long", outfit: "#1f1a17" },
-    gear: { cloak: "cloak-gold", head: "head-crown", badge: "badge-grape" } }
+    gear: { cloak: "cloak-gold", head: "head-crown", badge: "badge-grape" }, officer: true }
 ];
 
 /* Gear catalog — bought with Guild Coins (no cash value, not tradeable). */
