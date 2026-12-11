@@ -1333,6 +1333,7 @@ function fillViewAs() {
   if (!isGuest()) status += `<a class="menu-settings" href="#/settings">Settings</a><button type="button" class="linkbtn menu-signout" data-signout>Sign out</button>`;
   $$(".profile-face").forEach(el => { el.innerHTML = face; });
   $$(".profile-btn, .fab-profile").forEach(a => a.setAttribute("aria-label", isGuest() ? "Sign in" : "My profile"));
+  $$(".profile-btn").forEach(a => { a.dataset.tip = isGuest() ? "Sign in" : "Profile"; });
   $("#menuStatus").innerHTML = status;
   document.body.classList.toggle("is-biz", isBiz());
   document.body.classList.toggle("is-guest", isGuest());
@@ -1524,7 +1525,6 @@ const a11yBtn = $("#a11yBtn"), a11yPanel = $("#a11yPanel");
 const cookiePanel = $("#cookiePanel");
 
 function setMenu(open, focusFirst = true) {
-  if (!open) { hoverOpened = false; menuPinned = false; }
   menuPanel.dataset.mode = desktopNav() ? "top" : "fab";
   if (open && desktopNav()) {
     // Drop the desktop menu down from just under the top-bar button, aligned to its right edge.
@@ -1563,32 +1563,11 @@ function applyA11y() {
 function saveA11y() { store.set("a11y", a11y); applyA11y(); }
 
 menuBtn.addEventListener("click", () => setMenu(menuPanel.hidden));
-/* Desktop menu: opens when the pointer rests on the three-line button, closes shortly after
-   the pointer leaves both the button and the menu. Click and keyboard work too, because
-   hover alone fails touch screens, keyboards and screen readers. */
-const canHover = matchMedia("(hover: hover) and (pointer: fine)");
-let hoverTimer = null, hoverOpened = false, menuPinned = false;
-const hoverOn = () => desktopNav() && canHover.matches;
-[menuBtnTop, menuPanel].forEach(el => {
-  el.addEventListener("mouseenter", () => {
-    if (!hoverOn()) return;
-    clearTimeout(hoverTimer);
-    if (menuPanel.hidden) hoverTimer = setTimeout(() => { setMenu(true, false); hoverOpened = true; }, 120);
-  });
-  el.addEventListener("mouseleave", () => {
-    if (!hoverOn()) return;
-    clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(() => { if (!menuPinned && !menuPanel.contains(document.activeElement)) setMenu(false); }, 350);
-  });
-});
+/* Desktop menu (Joon, v0.06.2): hovering shows a "Menu" label, like Plan a quest.
+   A click turns the lines into an X and drops the menu down; another click, Esc,
+   a click elsewhere or picking a link closes it. */
 menuBtnTop.addEventListener("click", e => {
-  clearTimeout(hoverTimer);
-  // A click on a menu that hover just opened keeps it open (and pins it) instead of closing it.
-  if (!menuPanel.hidden && hoverOpened) { hoverOpened = false; menuPinned = true; return; }
-  hoverOpened = false;
-  const opening = menuPanel.hidden;
-  setMenu(opening, e.detail === 0); // keyboard opens move focus into the menu
-  menuPinned = opening; // a clicked-open menu stays until you click away, press Esc or pick a link
+  setMenu(menuPanel.hidden, e.detail === 0); // keyboard opens move focus into the menu
 });
 window.addEventListener("resize", () => { if (!menuPanel.hidden && desktopNav() !== (menuPanel.dataset.mode === "top")) setMenu(false); });
 a11yBtn.addEventListener("click", () => setA11y(a11yPanel.hidden));
