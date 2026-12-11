@@ -6,43 +6,55 @@
    ============================================================ */
 
 const CORNERS = { tl: "Top left", tr: "Top right", bl: "Bottom left", br: "Bottom right" };
-/* Every floating button has its own corner (Joon, v0.06.3). Buttons that share a corner line up
-   together, in this order from the corner outward: menu, profile, plan a quest, accessibility,
-   back to top. Back to top goes last because it only appears after scrolling. */
+/* Phone floating buttons, organised by corner (Joon, v0.06.3): each corner holds a list of
+   buttons, nearest the corner first. Any button can go in any corner, in any order. */
 const FABS = {
-  menu: { label: "Menu", tip: "menu button" },
-  profile: { label: "Profile", tip: "profile button" },
-  plus: { label: "Plan a quest", tip: "plan a quest button", biz: true },
-  a11y: { label: "Accessibility", tip: "accessibility button" },
-  top: { label: "Back to top", tip: "back to top button" }
+  menu: { label: "Menu" },
+  profile: { label: "Profile" },
+  plus: { label: "Plan a quest", biz: true },
+  a11y: { label: "Accessibility" },
+  top: { label: "Back to top" }
 };
-const FAB_ORDER = ["top", "a11y", "plus", "profile", "menu"]; // farthest from the corner first
-const POS_DEFAULT = { menu: "br", profile: "br", plus: "br", a11y: "bl", top: "bl" };
-const DISPLAY_DEFAULT = { theme: "light", pos: POS_DEFAULT };
-let display = Object.assign({}, DISPLAY_DEFAULT, store.init("display", DISPLAY_DEFAULT));
-// Older saves kept two groups (menuPos, a11yPos). Split them into single buttons.
-if (display.menuPos || display.a11yPos) {
-  const m = display.menuPos || "br", a = display.a11yPos || "bl";
-  display = { theme: display.theme, pos: { menu: m, profile: m, plus: m, a11y: a, top: a } };
+const LAYOUT_DEFAULT = { tl: [], tr: [], bl: ["a11y", "top"], br: ["menu", "profile", "plus"] };
+const DISPLAY_DEFAULT = { theme: "light", layout: LAYOUT_DEFAULT };
+const cloneLayout = l => ({ tl: [...l.tl], tr: [...l.tr], bl: [...l.bl], br: [...l.br] });
+/* Make sure every button sits in exactly one corner. Accepts older saves:
+   v0.06.2 kept two groups (menuPos, a11yPos); an early v0.06.3 build kept one corner per button (pos). */
+function cleanLayout(saved) {
+  let l = { tl: [], tr: [], bl: [], br: [] };
+  if (saved.layout) Object.keys(l).forEach(c => { l[c] = (saved.layout[c] || []).filter(k => FABS[k]); });
+  else if (saved.pos || saved.menuPos || saved.a11yPos) {
+    const m = saved.menuPos || "br", a = saved.a11yPos || "bl";
+    const pos = saved.pos || { menu: m, profile: m, plus: m, a11y: a, top: a };
+    ["menu", "profile", "plus", "a11y", "top"].forEach(k => { const c = CORNERS[pos[k]] ? pos[k] : "br"; l[c].push(k); });
+  } else l = cloneLayout(LAYOUT_DEFAULT);
+  const seen = new Set();
+  Object.keys(l).forEach(c => { l[c] = l[c].filter(k => !seen.has(k) && seen.add(k)); });
+  Object.keys(FABS).forEach(k => { if (!seen.has(k)) l[Object.keys(LAYOUT_DEFAULT).find(c => LAYOUT_DEFAULT[c].includes(k))].push(k); });
+  return l;
 }
-display.pos = Object.assign({}, POS_DEFAULT, display.pos);
+const savedDisplay = store.init("display", DISPLAY_DEFAULT);
+let display = { theme: savedDisplay.theme || "light", layout: cleanLayout(savedDisplay) };
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 const fabVisible = k => !FABS[k].biz || isBiz();
+const cornerOf = k => Object.keys(display.layout).find(c => display.layout[c].includes(k));
 
 function applyDisplay() {
   const dark = display.theme === "dark" || (display.theme === "system" && darkQuery.matches);
   document.documentElement.classList.toggle("theme-dark", dark);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = dark ? "#171215" : "#5B1A36";
-  FAB_ORDER.forEach(k => {
-    const btn = $(`[data-fab="${k}"]`), stack = $(`.fab-stack[data-pos="${display.pos[k]}"]`);
-    if (btn && stack) stack.appendChild(btn);
+  // Each holder lays out its last child nearest the corner, so add the list back to front.
+  Object.entries(display.layout).forEach(([c, list]) => {
+    const stack = $(`.fab-stack[data-pos="${c}"]`);
+    [...list].reverse().forEach(k => { const btn = $(`[data-fab="${k}"]`); if (btn && stack) stack.appendChild(btn); });
   });
-  $("#menuPanel").dataset.pos = display.pos.menu;
-  $("#a11yPanel").dataset.pos = display.pos.a11y;
+  $("#menuPanel").dataset.pos = cornerOf("menu");
+  $("#a11yPanel").dataset.pos = cornerOf("a11y");
   // Leave room at the top of the page when a phone button sits in a top corner.
-  document.body.dataset.fabTop = String(FAB_ORDER.some(k => fabVisible(k) && display.pos[k][0] === "t"));
-  document.body.dataset.fabBottom = String(FAB_ORDER.some(k => fabVisible(k) && display.pos[k][0] === "b"));
+  const used = c => display.layout[c].some(fabVisible);
+  document.body.dataset.fabTop = String(used("tl") || used("tr"));
+  document.body.dataset.fabBottom = String(used("bl") || used("br"));
   $$("[data-theme-pick]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.themePick === display.theme)));
 }
 function saveDisplay(patch) {
@@ -51,15 +63,25 @@ function saveDisplay(patch) {
   applyDisplay();
   if (location.hash.startsWith("#/settings/display")) render(true);
 }
-/* Any button can go to any corner on its own. A corner can hold several buttons. */
-function placeButton(which, pos) {
-  if (!FABS[which] || !CORNERS[pos]) return;
-  saveDisplay({ pos: Object.assign({}, display.pos, { [which]: pos }) });
-  toast(`${FABS[which].label} moved to ${CORNERS[pos].toLowerCase()}`);
+/* Put a button at the end of a corner's list (farthest from the corner). */
+function placeButton(k, corner) {
+  if (!FABS[k] || !CORNERS[corner]) return;
+  const l = cloneLayout(display.layout);
+  Object.keys(l).forEach(c => { l[c] = l[c].filter(x => x !== k); });
+  l[corner].push(k);
+  saveDisplay({ layout: l });
+}
+/* Swap a button with its neighbour, one place nearer to (-1) or farther from (+1) the corner.
+   Buttons this account doesn't show (plan a quest is for businesses only) are skipped over. */
+function nudgeButton(k, dir) {
+  const c = cornerOf(k), shown = display.layout[c].filter(fabVisible), i = shown.indexOf(k), other = shown[i + dir];
+  if (!other) return;
+  const l = cloneLayout(display.layout), full = l[c], a = full.indexOf(k), b = full.indexOf(other);
+  [full[a], full[b]] = [full[b], full[a]];
+  saveDisplay({ layout: l });
 }
 
 /* ---------- Settings > Display ---------- */
-let movingFab = "menu";
 const FAB_ICONS = {
   menu: `<span class="bars"><i></i><i></i><i></i></span>`,
   profile: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor"/></svg>`,
@@ -67,20 +89,41 @@ const FAB_ICONS = {
   a11y: `<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2" fill="currentColor"/><path d="M4 8.5c2.6.8 5.3 1.2 8 1.2s5.4-.4 8-1.2M12 9.7v4.6m0 0-3.2 6.2M12 14.3l3.2 6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
   top: `<svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 };
+const ARROW = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d === "up" ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function secDisplay() {
-  if (!fabVisible(movingFab)) movingFab = "menu";
   const themeOpt = (k, label, note) => `
     <label class="theme-opt">
       <input type="radio" name="theme" value="${k}" ${display.theme === k ? "checked" : ""}>
       <span class="theme-swatch theme-swatch-${k}" aria-hidden="true"><i></i><i></i><i></i></span>
       <b>${label}</b><small>${note}</small>
     </label>`;
-  const keys = Object.keys(FABS).filter(fabVisible);
-  const ico = k => `<span class="slot-ico slot-${k} ${k === movingFab ? "moving" : ""}" aria-hidden="true">${FAB_ICONS[k]}</span>`;
-  const slot = pos => {
-    const here = FAB_ORDER.slice().reverse().filter(k => fabVisible(k) && display.pos[k] === pos); // nearest the corner first
-    const label = here.length ? `${CORNERS[pos]}: ${here.map(k => FABS[k].label.toLowerCase()).join(", ")}` : `${CORNERS[pos]}: empty`;
-    return `<button type="button" class="slot slot-${pos} ${here.length ? "filled" : ""}" data-slot="${pos}" aria-label="Move ${FABS[movingFab].tip} here. ${label}">${here.length ? here.map(ico).join("") : `<span class="slot-empty" aria-hidden="true">+</span>`}</button>`;
+  const ico = k => `<span class="slot-ico ico-${k}" aria-hidden="true">${FAB_ICONS[k]}</span>`;
+  const cornerCard = c => {
+    const list = display.layout[c].filter(fabVisible);
+    const others = Object.keys(FABS).filter(k => fabVisible(k) && !list.includes(k));
+    return `
+    <section class="corner-card corner-${c}" aria-labelledby="cc-${c}">
+      <h3 id="cc-${c}">${CORNERS[c]}</h3>
+      ${list.length ? `<ol class="corner-list">${list.map((k, i) => `
+        <li>${ico(k)}<span class="cl-name">${FABS[k].label}</span>
+          <span class="cl-tools">
+            <button type="button" class="cl-btn" data-nudge="${k}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="Move ${FABS[k].label} up the list, nearer the corner" title="Nearer the corner">${ARROW("up")}</button>
+            <button type="button" class="cl-btn" data-nudge="${k}" data-dir="1" ${i === list.length - 1 ? "disabled" : ""} aria-label="Move ${FABS[k].label} down the list, farther from the corner" title="Farther from the corner">${ARROW("down")}</button>
+            <select class="cl-move" data-move="${k}" aria-label="Move ${FABS[k].label} to another corner">
+              <option value="">Move to…</option>
+              ${Object.keys(CORNERS).filter(x => x !== c).map(x => `<option value="${x}">${CORNERS[x]}</option>`).join("")}
+            </select>
+          </span>
+        </li>`).join("")}</ol>` : `<p class="muted small corner-empty">No buttons here.</p>`}
+      ${others.length ? `<select class="cl-add" data-add="${c}" aria-label="Add a button to ${CORNERS[c].toLowerCase()}">
+        <option value="">+ Add a button…</option>
+        ${others.map(k => `<option value="${k}">${FABS[k].label} (now ${CORNERS[cornerOf(k)].toLowerCase()})</option>`).join("")}
+      </select>` : ""}
+    </section>`;
+  };
+  const slot = c => {
+    const list = display.layout[c].filter(fabVisible);
+    return `<span class="slot slot-${c} ${list.length ? "filled" : ""}">${list.map(ico).join("")}</span>`;
   };
   return `
   <div class="card">
@@ -94,47 +137,49 @@ function secDisplay() {
   </div>
   <div class="card">
     <h2>Button positions</h2>
-    <p>On phones and small screens, each floating button can sit in any corner on its own. Buttons that share a corner line up together.</p>
+    <p>On phones and small screens, choose what goes in each corner. Add any button to any corner, stack as many as you like, and use the arrows to set the order. The first button in each list sits right in the corner.</p>
     <div class="layout-editor">
-      <div>
-        <div class="seg seg-words mover" role="group" aria-label="Which button to move">
-          ${keys.map(k => `<button type="button" data-moving="${k}" aria-pressed="${movingFab === k}"><span class="mover-ico" aria-hidden="true">${FAB_ICONS[k]}</span>${FABS[k].label}</button>`).join("")}
-        </div>
-        <div class="phone-mock" role="group" aria-label="Phone screen corners">
-          <div class="phone-bar" aria-hidden="true"><span class="logo-seal small">${sealSVG(16, true)}</span> GuildPost</div>
-          <div class="phone-lines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-          ${["tl", "tr", "bl", "br"].map(slot).join("")}
-        </div>
-        <p class="muted small center">Pick a button, then tap a corner.</p>
+      <div class="phone-mock" aria-hidden="true">
+        <div class="phone-bar"><span class="logo-seal small">${sealSVG(16, true)}</span> GuildPost</div>
+        <div class="phone-lines"><i></i><i></i><i></i><i></i><i></i></div>
+        ${["tl", "tr", "bl", "br"].map(slot).join("")}
       </div>
-      <form id="cornerForm" class="form">
-        ${keys.map(k => `
-        <fieldset class="corner-radios"><legend>${FABS[k].label}</legend>
-          ${Object.entries(CORNERS).map(([c, l]) => `<label class="inline"><input type="radio" name="${k}" value="${c}" ${display.pos[k] === c ? "checked" : ""}> ${l}</label>`).join("")}
-        </fieldset>`).join("")}
-        <div class="form-actions">
-          <button type="button" class="btn small" data-reset-corners>Reset to default</button>
-        </div>
-      </form>
+      <div class="corner-grid">
+        ${["tl", "tr", "bl", "br"].map(cornerCard).join("")}
+      </div>
     </div>
-    <p class="muted small">On a computer the ${isBiz() ? "plan a quest, profile and menu buttons live" : "profile and menu buttons live"} in the top bar. The accessibility and back to top buttons follow the corners you choose here. Top corners sit just under the top bar.</p>
+    <div class="form-actions"><button type="button" class="btn small" data-reset-corners>Reset to default</button></div>
+    <p class="muted small">On a computer the ${isBiz() ? "plan a quest, profile and menu buttons live" : "profile and menu buttons live"} in the top bar. Accessibility and back to top keep the corners and order you set here. Top corners sit just under the top bar.</p>
   </div>`;
 }
+/* After a change the page redraws; put focus back on the matching control. */
+function refocus(sel) { requestAnimationFrame(() => { const el = $(sel); if (el && !el.disabled) el.focus(); }); }
 function bindDisplay() {
   const tf = $("#themeForm");
   if (tf) tf.addEventListener("change", e => { saveDisplay({ theme: e.target.value }); toast(`Theme: ${e.target.value === "system" ? "match my device" : e.target.value}`); });
-  const cf = $("#cornerForm");
-  if (cf) cf.addEventListener("change", e => { movingFab = e.target.name; placeButton(e.target.name, e.target.value); });
+  $$("[data-add]").forEach(s => s.addEventListener("change", () => {
+    if (!s.value) return;
+    const k = s.value, c = s.dataset.add;
+    placeButton(k, c); toast(`${FABS[k].label} added to ${CORNERS[c].toLowerCase()}`); refocus(`[data-move="${k}"]`);
+  }));
+  $$("[data-move]").forEach(s => s.addEventListener("change", () => {
+    if (!s.value) return;
+    const k = s.dataset.move, c = s.value;
+    placeButton(k, c); toast(`${FABS[k].label} moved to ${CORNERS[c].toLowerCase()}`); refocus(`[data-move="${k}"]`);
+  }));
 }
 
 /* ---------- Wiring ---------- */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-theme-pick],[data-moving],[data-slot],[data-reset-corners]");
+  const t = e.target.closest("[data-theme-pick],[data-nudge],[data-reset-corners]");
   if (!t) return;
   if (t.dataset.themePick) saveDisplay({ theme: t.dataset.themePick });
-  else if (t.dataset.moving) { movingFab = t.dataset.moving; render(true); $(`[data-moving="${movingFab}"]`)?.focus(); }
-  else if (t.dataset.slot) { const pos = t.dataset.slot; placeButton(movingFab, pos); $(`[data-slot="${pos}"]`)?.focus(); }
-  else if (t.hasAttribute("data-reset-corners")) { saveDisplay({ pos: Object.assign({}, POS_DEFAULT) }); toast("Buttons back in their default corners"); }
+  else if (t.dataset.nudge) {
+    const k = t.dataset.nudge, dir = +t.dataset.dir;
+    nudgeButton(k, dir);
+    refocus(`[data-nudge="${k}"][data-dir="${dir}"]`);
+  }
+  else if (t.hasAttribute("data-reset-corners")) { saveDisplay({ layout: cloneLayout(LAYOUT_DEFAULT) }); toast("Buttons back in their default corners"); }
 });
 darkQuery.addEventListener?.("change", () => { if (display.theme === "system") applyDisplay(); });
 applyDisplay();
