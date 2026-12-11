@@ -32,7 +32,7 @@ function pageFavorites() {
       <div class="page-head"><h1>Favorite creators</h1><p class="greet">Adventurers you'd like to work with again. Only you can see this list.</p></div>
       ${cs.length ? `<div class="grid">${cs.map(c => { const st = standing(c); return `
         <div class="card fav-card">
-          <a class="fav-card-link" href="#/creator/${c.id}">${faceFor(c, 56)}<div><h3>${esc(c.name)}</h3><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
+          <a class="fav-card-link" href="#/creator/${c.id}">${faceFor(c, 56)}<div><h2 class="rc-title">${esc(c.name)}</h2><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
           <p class="small"><b>${st.rank.name}</b> · tier ${st.rank.tier} · ${c.questsDone} quests · ${c.questsDone ? c.rating.toFixed(1) + "★" : "new"}</p></div></a>
           ${favButton("creator:" + c.id, true)}
         </div>`; }).join("")}</div>
@@ -46,7 +46,7 @@ function pageFavorites() {
     <div class="page-head"><h1>Favorite businesses</h1><p class="greet">Merchants you'd like to work with again. Only you can see this list.</p></div>
     ${bs.length ? `<div class="grid">${bs.map(b => { const open = liveQuests().filter(q => q.businessId === b.id).length; return `
       <div class="card fav-card">
-        <a class="fav-card-link" href="#/business/${b.id}">${bizMark(b)}<div><h3>${esc(b.name)}</h3><p class="muted small">${catLabel(b.category)} · ${esc(b.city)}</p>
+        <a class="fav-card-link" href="#/business/${b.id}">${bizMark(b)}<div><h2 class="rc-title">${esc(b.name)}</h2><p class="muted small">${catLabel(b.category)} · ${esc(b.city)}</p>
         <p class="small">${open ? `<b>${open}</b> open quest${open === 1 ? "" : "s"}` : "No open quests right now"} · ${b.rating ? b.rating.toFixed(1) + "★" : "New"}</p></div></a>
         ${favButton("business:" + b.id, true)}
       </div>`; }).join("")}</div>

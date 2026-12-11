@@ -137,11 +137,11 @@ function secDisplay() {
   return `
   <div class="card">
     <h2>Theme</h2>
-    <form class="theme-opts" id="themeForm" role="radiogroup" aria-label="Theme">
+    <form class="theme-opts" id="themeForm"><fieldset class="bare"><legend class="sr">Theme</legend>
       ${themeOpt("light", "Light", "Cream paper, wine ink")}
       ${themeOpt("dark", "Dark", "Easier on the eyes at night")}
       ${themeOpt("system", "System", `Follows your device (now ${darkQuery.matches ? "dark" : "light"})`)}
-    </form>
+    </fieldset></form>
     <p class="muted small">Light is the default for now. Dark mode is new in this demo, so tell us if anything is hard to read.</p>
   </div>
   <div class="card">

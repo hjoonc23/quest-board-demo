@@ -76,9 +76,23 @@ const fmtDate = d => new Date(d).toLocaleDateString("en-US", { month: "short", d
 const fmtDateTime = d => new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const deadlineText = q => q.deadline.type === "date" ? `By ${fmtDate(q.deadline.date + "T12:00")}` : `Within ${q.deadline.days} days of signing`;
 const liveText = q => q.ongoing ? "Ongoing (until both sides agree otherwise)" : `At least ${LIVE_OPTIONS[q.liveDays] || q.liveDays + " days"}`;
-const aka = w => `<span class="aka">${w}</span>`;
+// Guild words ("Bounty", "Loot") are for creators; businesses get plain terms.
+const aka = w => isBiz() ? "" : `<span class="aka">${w}</span>`;
+// "1 creator qualifies", "3 creators qualify"
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const qualifyCount = n => `${plural(n, "creator")} ${n === 1 ? "qualifies" : "qualify"}`;
+// Who qualifies, in plain words for businesses: "1 at this tier, 1 from the tier above"
+function qualifyMix(qa, withRising = true) {
+  const bits = [];
+  if (qa.home) bits.push(`${qa.home} at this tier`);
+  if (qa.step) bits.push(`${qa.step} stepping down from the tier above`);
+  if (withRising && qa.stretch) bits.push(`${qa.stretch} rising from the tier below`);
+  return bits.join(", ");
+}
+// Headline price on a card: base pay, else the product's value, else "Bonus only"
+const headlinePay = q => q.pay.base ? money(q.pay.base) : q.loot && q.loot.value ? `${money(q.loot.value)} in product` : "Bonus only";
 const tierBadge = (t, size = "") => `<span class="tier ${size}" style="--tc:${TIER_COLORS[t]}" title="Tier ${t} quest" aria-label="Tier ${t}">${t}</span>`;
-const info = key => `<span class="info-wrap"><button type="button" class="info-btn" data-info aria-expanded="false" aria-label="What does this mean?">i</button><span class="info-pop" role="note" hidden>${esc(INFO[key])}</span></span>`;
+const info = key => `<span class="info-wrap"><button type="button" class="info-btn" data-info aria-expanded="false" aria-label="${esc(INFO_LABEL[key] || "What does this mean?")}">i</button><span class="info-pop" role="note" hidden>${esc(INFO[key])}</span></span>`;
 
 function toast(msg) {
   const t = $("#toast");
@@ -305,7 +319,7 @@ function suggestTier(q) {
 }
 
 const fundFor = q => (q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0)) * q.slots;
-function paySummary(q) { return (q.pay.base ? money(q.pay.base) : "Bonus") + (q.pay.bonus ? ` + up to ${money(q.pay.bonus.cap)}` : ""); }
+function paySummary(q) { return headlinePay(q) + (q.pay.bonus ? ` + up to ${money(q.pay.bonus.cap)}` : ""); }
 const payModelLabel = m => ({ deliverable: "Per deliverable", result: "Per result", both: "Deliverable + performance bonus" }[m]);
 const liveQuests = () => quests.filter(q => q.status === "live");
 function promoteScheduled() {
@@ -355,9 +369,9 @@ function questCard(q, static_) {
   return `
   <${tag} class="quest-card" ${static_ ? "" : `href="#/quest/${q.id}"`}>
     <div class="qc-top"><span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+</span>` : ""}${status}<span class="qc-tier">${tierBadge(q.tier)}</span></div>
-    <h3>${esc(q.title)}</h3>
+    <h2 class="qc-title">${esc(q.title)}</h2>
     <p class="muted small">${esc(b.name)}${b.city ? " · " + esc(b.city) : ""}</p>
-    <div class="qc-money"><span class="money">${q.pay.base ? money(q.pay.base) : "Bonus"}</span>${q.pay.bonus ? `<span class="pill">+ up to ${money(q.pay.bonus.cap)} bonus</span>` : ""}</div>
+    <div class="qc-money"><span class="money">${headlinePay(q)}</span>${q.pay.bonus ? `<span class="pill">+ up to ${money(q.pay.bonus.cap)} bonus</span>` : ""}</div>
     ${q.loot && q.loot.item ? `<p class="loot">${esc(q.loot.item)} <span class="muted">(${money(q.loot.value)} value)</span></p>` : ""}
     <p class="qc-meta">${q.slots} slot${q.slots > 1 ? "s" : ""} · ${q.applicants || 0} applied · ${deadlineText(q)}</p>
   </${tag}>`;
@@ -537,7 +551,7 @@ function pageQuest(id) {
     side = `
     <div class="card">
       <h2>Your quest</h2>
-      <p class="big-number">${qa.total}<small> creators qualify (${qa.home} home rank, ${qa.step} step-down${qa.stretch ? `, ${qa.stretch} stretch` : ""})</small></p>
+      <p class="big-number">${qa.total}<small> ${qa.total === 1 ? "creator qualifies" : "creators qualify"}${qualifyMix(qa) ? ` (${qualifyMix(qa)})` : ""}</small></p>
       <div class="edit-menu">
         <button class="btn block" data-toggle="#editMenu" aria-expanded="false">Edit ▾</button>
         <div id="editMenu" class="dropdown" hidden>
@@ -665,8 +679,8 @@ function pageCreator(id) {
         </div>
         <div class="card">
           <div class="card-head"><h2>${st.next ? `Progress to ${st.next.name}` : "Highest rank reached"}</h2>${st.next ? rankEmblem(st.next.id, 28) : ""}</div>
-          ${st.next ? `<div class="xpbar" role="progressbar" aria-valuenow="${Math.round(st.progress * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="XP progress"><span style="width:${Math.round(st.progress * 100)}%"></span></div>
-          <p class="small muted">${Math.round(st.progress * 100)}% of the XP needed. Every gate below must also be met.</p>
+          ${st.next ? `<div class="xpbar wide" role="progressbar" aria-valuenow="${Math.round(st.progress * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="XP progress"><span style="width:${Math.round(st.progress * 100)}%"></span></div>
+          <p class="small muted">${st.next && c.xp != null ? `<b class="xp-count">${Number(c.xp).toLocaleString()} of ${Number(st.next.xp).toLocaleString()} XP</b> · ` : ""}${Math.round(st.progress * 100)}% of the way. Every gate below must also be met.</p>
           <ul class="checks">${gates.map(g => `<li class="${g.pass ? "pass" : "fail"}">${esc(g.label)} ${g.info ? info(g.info) : ""} <span class="muted">(now: ${esc(g.have)})</span></li>`).join("")}</ul>` : `<p>${esc(st.rank.desc)}</p>`}
           <a class="small" href="#/guide#xp">How ranks and XP work</a>
         </div>
@@ -768,7 +782,7 @@ function renderRosterGrid() {
   $("#rosterGrid").innerHTML = list.map(c => {
     const st = standing(c);
     return `<a class="roster-card" href="#/creator/${c.id}">${faceFor(c, 64)}
-      <div><h3>${esc(c.name)}${isBiz() && isFav("creator:" + c.id) ? ` <span class="fav-mark" title="In your favorites">♥<span class="sr"> Favorite</span></span>` : ""}</h3><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
+      <div><h2 class="rc-title">${esc(c.name)}${isBiz() && isFav("creator:" + c.id) ? ` <span class="fav-mark" title="In your favorites">♥<span class="sr"> Favorite</span></span>` : ""}</h2><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
       <p class="small"><b>${st.rank.name}</b> · tier ${st.rank.tier} · ${c.questsDone} quests · ${c.rating.toFixed(1)}★</p></div></a>`;
   }).join("") || `<p class="muted">No creators match.</p>`;
   $("#rosterCount").textContent = `${list.length} creator${list.length === 1 ? "" : "s"}`;
@@ -999,19 +1013,19 @@ function updatePlan(first) {
   const qa = q.platforms.length ? qualified(q) : { total: 0, home: 0, step: 0, stretch: 0 };
   if (q.tier === "S+") warnings.push("S+ is invite-only: you'll choose Elites to invite after posting.");
   else if (qa.total === 0) warnings.push("No creators qualify. Lower the tier, followers or engagement requirement.");
-  else if (qa.total < q.slots) warnings.push(`Only ${qa.total} creator${qa.total > 1 ? "s" : ""} qualify for ${q.slots} slots.`);
+  else if (qa.total < q.slots) warnings.push(`Only ${qualifyCount(qa.total)} for ${plural(q.slots, "slot")}.`);
   if (q.pay.base + q.loot.value < PAY_FLOOR[q.tier]) warnings.push(`Tier ${q.tier} quests usually offer at least ${money(PAY_FLOOR[q.tier])} in base payment plus product (example floor).`);
   const tone = qa.total === 0 ? "bad" : qa.total < q.slots * 3 ? "warn" : "good";
   $("#livePanel").innerHTML = `
     <h2>Live check</h2>
-    <p class="big-number ${tone}">${qa.total}<small> of ${poolSize()} demo creators qualify<br>${qa.home} home rank · ${qa.step} step-down${q.openToRising ? ` · ${qa.stretch} stretch` : ""}</small></p>
+    <p class="big-number ${tone}">${qa.total}<small> of ${poolSize()} demo creators ${qa.total === 1 ? "qualifies" : "qualify"}${qualifyMix(qa, q.openToRising) ? `<br>${qualifyMix(qa, q.openToRising)}` : ""}</small></p>
     <dl class="facts compact">
       <dt>Tier</dt><dd>${tierBadge(q.tier)} ${q.tier === sugg.tier ? "matches the suggestion" : `suggested ${sugg.tier}`}</dd>
       <dt>You'd fund at signing</dt><dd><b>${money(fundFor(q))}</b><br><small class="muted">base${q.pay.bonus ? " + bonus cap" : ""} × ${q.slots} slots, held until approval</small></dd>
       ${q.loot.item ? `<dt>Product you provide</dt><dd>${esc(q.loot.item)} × ${q.slots} (${money(q.loot.value)} each)</dd>` : ""}
     </dl>
     ${warnings.length ? `<ul class="warnings">${warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : `<p class="pill ok">Looks balanced</p>`}`;
-  $("#liveMini").innerHTML = `${tierBadge(q.tier)} <span class="lm-num ${tone}">${qa.total}</span> qualify · <b>${money(fundFor(q))}</b>${warnings.length ? ` · <span class="lm-warn">${warnings.length} tip${warnings.length > 1 ? "s" : ""}</span>` : ""}`;
+  $("#liveMini").innerHTML = `${tierBadge(q.tier)} <span class="lm-num ${tone}">${qa.total}</span> ${qa.total === 1 ? "qualifies" : "qualify"} · <b>${money(fundFor(q))}</b>${warnings.length ? ` · <span class="lm-warn">${warnings.length} tip${warnings.length > 1 ? "s" : ""}</span>` : ""}`;
   const std = $("#stdAgreement");
   if (!std.hidden) std.innerHTML = agreementHTML(Object.assign({ businessId: viewAs.id }, q));
   updateCounters();
@@ -1066,7 +1080,7 @@ function pageWorkroom(qid, cid) {
   if (!q || !c) return notFound();
   const t = trackers[qid + ":" + cid];
   const isCreator = viewAs.type === "creator" && viewAs.id === cid, isOwner = ownsQuest(q);
-  if (!t || (!isCreator && !isOwner)) return `<div class="wrap page narrow"><div class="card"><p>This workroom is private to ${esc(c.name)} and ${esc(bizOf(q).name)}.</p><button class="btn" data-switch="creator:${cid}">View as ${esc(c.name)}</button> <button class="btn" data-switch="business:${q.businessId}">View as ${esc(bizOf(q).name)}</button></div></div>`;
+  if (!t || (!isCreator && !isOwner)) return `<div class="wrap page narrow"><h1>Quest workroom</h1><div class="card"><p>This workroom is private to ${esc(c.name)} and ${esc(bizOf(q).name)}.</p><button class="btn" data-switch="creator:${cid}">View as ${esc(c.name)}</button> <button class="btn" data-switch="business:${q.businessId}">View as ${esc(bizOf(q).name)}</button></div></div>`;
   const b = bizOf(q), step = t.step;
   const wait = (who, sw) => `<p class="muted">Waiting on ${esc(who)}. <button class="linkbtn" data-switch="${sw}">Switch to ${esc(who)}</button></p>`;
   let panel = "";
@@ -1164,7 +1178,7 @@ function pageGuide() {
       </ul>
       <h3>Earning XP</h3>
       <p><b>XP per quest = tier XP × rating factor × on-time factor × access factor.</b></p>
-      <div class="table-wrap"><table class="xp-table">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="XP factors table (scrolls sideways)"><table class="xp-table">
         <caption>Factors (draft numbers to tune)</caption>
         <tr><th scope="row">Tier XP</th>${TIERS.map(t => `<td>${t} ${TIER_XP[t]}</td>`).join("")}</tr>
         <tr><th scope="row">Rating</th><td>5★ ×1.25</td><td>4★ ×1</td><td>3★ ×0.6</td><td>1–2★ ×0.25</td><td></td><td></td></tr>
@@ -1175,7 +1189,7 @@ function pageGuide() {
 
       <h3>How XP lines up with the rank gates</h3>
       <p>"Par" means 4★, on time, at your home tier. The XP thresholds are set so a creator at par meets the XP gate on the same quest as the quest-count gate:</p>
-      <div class="table-wrap"><table class="xp-table">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="XP and rank gates table (scrolls sideways)"><table class="xp-table">
         <thead><tr><th>Rank</th><th>Quests</th><th>XP at par</th><th>Satisfaction</th><th>On time</th><th>At tier below</th></tr></thead>
         <tbody>
           <tr><td>Novice</td><td>25</td><td>25 × 10 = 250</td><td>75+ (3.75★ avg)</td><td>90%+</td><td>20 D</td></tr>
@@ -1194,12 +1208,12 @@ function pageGuide() {
       </ul>
       <h3>Different businesses, scaled to availability</h3>
       <p>Counted at the tier you work at: to become a Captain, it's different businesses you've done tier B quests for. Needed = the smaller of the target and half the businesses available, but at least ${BUSINESS_GATE.floor} (or all of them, if fewer than ${BUSINESS_GATE.floor} are available). "Available" means verified businesses near you that posted quests at the tier you work at in the last ${BUSINESS_GATE.windowMonths} months.</p>
-      <div class="table-wrap"><table class="xp-table">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Different businesses table (scrolls sideways)"><table class="xp-table">
         <thead><tr><th>Rank</th><th>Target</th><th>Businesses available (sample)</th><th>Needed now</th><th>In a quiet area (3 available)</th></tr></thead>
         <tbody>${RANKS.slice(1).map(r => `<tr><td>${r.name}</td><td>${BUSINESS_GATE.targets[r.id]}</td><td>${DEMO_AVAILABILITY[r.below.tier]} at tier ${r.below.tier}</td><td>${businessesNeeded(r)}</td><td>${businessesNeeded(r, 3)}</td></tr>`).join("")}</tbody>
       </table></div>
       <p class="small muted">Availability numbers are invented for the demo. The real figure is recalculated monthly for each creator's area.</p>
-      <div class="table-wrap"><table class="xp-table">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Worked examples table (scrolls sideways)"><table class="xp-table">
         <caption>Worked examples: total quests to reach each rank from Recruit</caption>
         <thead><tr><th>Creator</th><th>Novice</th><th>Journeyman</th><th>Captain</th><th>Elite</th></tr></thead>
         <tbody>
@@ -1301,7 +1315,7 @@ function bindXpCalc() {
       rows.push(`<tr><td>${r.name}</td><td>${n}</td><td>${binding}</td><td>${weeks < 104 ? Math.round(weeks / 4.35) + " months" : (weeks / 52).toFixed(1) + " years"}</td></tr>`);
     }
     $("#xpOut").innerHTML = `<p class="small">Per quest at home tier: rating factor ${rf.toFixed(2)} × delivery ${tf.toFixed(2)} × access ${af.toFixed(2)}. Satisfaction ${satScore}, on time ${onTime}%.</p>
-      <div class="table-wrap"><table class="xp-table"><thead><tr><th>Rank</th><th>Total quests</th><th>Gate that decides</th><th>Time at your pace</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Your pace table (scrolls sideways)"><table class="xp-table"><thead><tr><th>Rank</th><th>Total quests</th><th>Gate that decides</th><th>Time at your pace</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
   };
   f.addEventListener("input", run);
   run();
@@ -1406,6 +1420,10 @@ function render(keepScroll) {
   if (parts[0] === "guide") bindXpCalc();
   if (window.afterRender) window.afterRender(parts, params);
   updateCounters();
+  // Drop floating buttons that would only repeat the page you're on.
+  document.body.classList.toggle("on-plan", parts[0] === "plan");
+  document.body.classList.toggle("on-own-profile", !isGuest() && (parts[0] === "creator" || parts[0] === "business") && parts[1] === viewAs.id && (parts[0] === "business") === isBiz());
+  fabsAway(false);
   const changed = path !== lastPath;
   lastPath = path;
   if (!keepScroll && changed) {
@@ -1722,12 +1740,20 @@ document.addEventListener("keydown", e => {
   $$(".info-pop").forEach(p => { p.hidden = true; });
 });
 
-let scrollTimer;
+/* Calmer corners: the floating buttons step aside while you scroll down,
+   and come back when you scroll up or stop. They stay put while a panel is
+   open or one of them has keyboard focus. */
+let scrollTimer, lastScrollY = window.scrollY;
+function fabsAway(away) {
+  if (away && (!menuPanel.hidden || !a11yPanel.hidden || document.activeElement?.closest(".fab-stack"))) away = false;
+  document.body.classList.toggle("fabs-away", away);
+}
 window.addEventListener("scroll", () => {
-  $("#topBtn").classList.toggle("show", window.scrollY > 500);
-  document.body.classList.add("scrolling");
+  const y = window.scrollY;
+  $("#topBtn").classList.toggle("show", y > 500);
+  if (Math.abs(y - lastScrollY) > 4) { fabsAway(y > lastScrollY && y > 120); lastScrollY = y; }
   clearTimeout(scrollTimer);
-  scrollTimer = setTimeout(() => document.body.classList.remove("scrolling"), 700);
+  scrollTimer = setTimeout(() => fabsAway(false), 900);
 }, { passive: true });
 
 /* ============================================================
