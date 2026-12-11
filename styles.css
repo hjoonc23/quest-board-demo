@@ -822,7 +822,7 @@ body.is-user .menu-panel a.user-only { display: flex !important; }
 .phone-lines i { display: block; height: .55rem; border-radius: 99px; background: var(--paper-2); }
 .phone-lines i:nth-child(2n) { width: 70%; }
 .slot { position: absolute; min-width: 3rem; min-height: 3rem; padding: .3rem; gap: .3rem; border-radius: 1.5rem; border: 2px dashed var(--line); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--mute); }
-.slot-bl, .slot-br { flex-direction: column-reverse; } .slot-tr { flex-direction: row-reverse; } /* nearest the corner first */
+.slot-bl, .slot-br { flex-direction: column; } /* icons come in screen order */
 .slot-tl { top: 3rem; left: .6rem; } .slot-tr { top: 3rem; right: .6rem; }
 .slot-bl { bottom: .8rem; left: .6rem; } .slot-br { bottom: .8rem; right: .6rem; }
 .slot.filled { border: 2px dashed transparent; background: transparent; color: var(--wine); }
