@@ -762,11 +762,16 @@ body.is-user .user-only { display: inline-grid !important; }
    ============================================================ */
 
 /* ---- Desktop: the three-line menu button replaces the nav links ---- */
-.menu-top { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1.5px solid var(--line); background: var(--white); color: var(--wine); cursor: pointer; transition: background .15s, border-color .15s; }
-.menu-top:hover, .menu-top[aria-expanded="true"] { background: var(--paper-2); border-color: var(--gold); }
-.menu-top[aria-expanded="true"] .bars i:nth-child(1) { top: calc(50% - 1.25px); transform: rotate(45deg); }
+/* A wine pill with three lines and the word "Menu": easy to spot, same height as the profile button. */
+.menu-top { display: inline-flex; align-items: center; gap: .55rem; height: 2.5rem; padding: 0 1rem 0 .85rem; border-radius: 999px; border: 0; background: var(--wine-fill); color: #fff; font: 600 .9rem var(--sans); letter-spacing: .01em; cursor: pointer; box-shadow: var(--shadow); transition: background .15s, box-shadow .15s; }
+.menu-top:hover, .menu-top[aria-expanded="true"] { background: var(--wine-2); box-shadow: 0 0 0 3px rgba(201,154,46,.35), var(--shadow); }
+.theme-dark .menu-top:hover, .theme-dark .menu-top[aria-expanded="true"] { background: #93305a; }
+.menu-top .bars { width: 1.05rem; height: .8rem; }
+.menu-top .bars i { height: 2px; }
+.menu-top .bars i:nth-child(2) { top: calc(50% - 1px); } .menu-top .bars i:nth-child(3) { top: calc(100% - 2px); }
+.menu-top[aria-expanded="true"] .bars i:nth-child(1) { top: calc(50% - 1px); transform: rotate(45deg); }
 .menu-top[aria-expanded="true"] .bars i:nth-child(2) { opacity: 0; }
-.menu-top[aria-expanded="true"] .bars i:nth-child(3) { top: calc(50% - 1.25px); transform: rotate(-45deg); }
+.menu-top[aria-expanded="true"] .bars i:nth-child(3) { top: calc(50% - 1px); transform: rotate(-45deg); }
 body.is-user .menu-panel a.user-only { display: flex !important; }
 .menu-panel a.menu-fav::before, .menu-panel a.menu-display::before { display: inline-grid; place-items: center; width: 1.5rem; margin-right: .5rem; color: var(--wine); }
 .menu-panel a.menu-fav::before { content: "♥"; }
