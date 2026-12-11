@@ -182,9 +182,9 @@ const LEGAL = {
 function pageDirectory() {
   const signedIn = !isGuest();
   const groups = [
-    ["Explore", [["#/", "Home"], ["#/board", "Quest Board"], ["#/creators", "Creators"], ["#/plans", "Plans"], ["#/guide", "Guide"], ["#/guide#xp", "How ranks, tiers and XP work"]]],
+    ["Explore", [["#/", "Home"], ["#/board", "Quest Board"], ["#/creators", "Creators"], ["#/plans", "Plans"], ["#/guide", "Guide"], ["#/guide#xp", "How ranks, tiers and XP work"], ["#/guide#badges", "Achievements and badges (proposal)"], ["#/settings/display", "Display: theme and button positions"]]],
     ["Join and sign in", [["#/join", "Join GuildPost"], ["#/join/merchant", "Create a Merchant account"], ["#/join/adventurer", "Become an Adventurer"], ["#/signin", "Sign in"], ["#/signin?reset=1", "Reset your password"]]],
-    ["Your account", signedIn ? [["#/me", "Your profile"], ["#/settings/account", "Settings: Account"], ["#/settings/security", "Settings: Sign-in & security"], ["#/settings/notifications", "Settings: Notifications"], isBiz() ? ["#/settings/billing", "Settings: Billing & plan"] : ["#/settings/payouts", "Settings: Payouts & tax"], ["#/settings/privacy", "Settings: Privacy & data"]].concat(isBiz() ? [["#/plan", "Plan a quest"]] : []) : [["#/signin?next=%23%2Fsettings", "Sign in to see your account pages"]]],
+    ["Your account", signedIn ? [["#/me", "Your profile"], ["#/settings/account", "Settings: Account"], ["#/settings/security", "Settings: Sign-in & security"], ["#/settings/notifications", "Settings: Notifications"], isBiz() ? ["#/settings/billing", "Settings: Billing & plan"] : ["#/settings/payouts", "Settings: Payouts & tax"], ["#/settings/display", "Settings: Display"], ["#/settings/privacy", "Settings: Privacy & data"], ["#/favorites", "Favorites"]].concat(isBiz() ? [["#/plan", "Plan a quest"], ["#/plan?tpl=t-b1-1", "Plan a quest from a template"]] : []) : [["#/signin?next=%23%2Fsettings", "Sign in to see your account pages"]]],
     ["Examples", [["#/quest/q1", "A quest page"], ["#/preview/q1", "A quest preview"], ["#/business/b1", "A business profile"], ["#/creator/c6", "An Elite creator's profile"]]],
     ["Legal", [["#/legal", "Legal overview"]].concat(LEGAL_PAGES.map(([k, t]) => ["#/legal/" + k, t]))],
     ["Demo versions", [["v0.01/", "Version 0.01 (first demo)"]]]

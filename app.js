@@ -1,5 +1,5 @@
 /* ============================================================
-   GuildPost demo v0.04 — app logic
+   GuildPost demo v0.06 — app logic
    Plain JavaScript, no frameworks. Pages are switched by the part
    of the address after "#", e.g. index.html#/board
    ============================================================ */
@@ -9,7 +9,7 @@
    "necessary": consent choice + accessibility settings.
    "all": also demo activity. "none": nothing is stored.
    ============================================================ */
-const NECESSARY_KEYS = ["a11y", "viewas"]; // sign-in state is strictly necessary
+const NECESSARY_KEYS = ["a11y", "viewas", "display"]; // sign-in state is strictly necessary; display = theme and button positions
 const DATA_VERSION = "v3";
 let consent = (() => { try { return localStorage.getItem("qb_consent"); } catch (e) { return null; } })();
 const mem = {};
@@ -323,7 +323,7 @@ function agreementHTML(q) {
     <h3>Standard quest agreement</h3>
     <ol>
       <li><b>Parties.</b> ${esc(b.name)} (the Business) and the creator who signs (the Creator). GuildPost provides the platform and holds payment; it is not a party to the creative work.</li>
-      <li><b>Work.</b> The Creator delivers: ${q.deliverables.map(esc).join("; ")}. Deadline: ${deadlineText(q)}.</li>
+      <li><b>Work.</b> The Creator delivers: ${q.deliverables.map(esc).join("; ")}. Deadline: ${deadlineText(q)}.${q.tags && q.tags.hashtags.length ? ` Required hashtags: ${q.tags.hashtags.map(esc).join(" ")}.` : ""}${q.tags && q.tags.tagBusiness ? ` The post tags ${esc(q.tags.handle)}.` : ""}</li>
       <li><b>Approval.</b> The Creator submits a private draft. The Business reviews it against the approval checklist and may request up to ${q.revisions} revision${q.revisions === 1 ? "" : "s"}, each citing a checklist item. If the Business does not respond within 5 days, the draft is approved automatically.</li>
       <li><b>Payment.</b> The Business funds ${money(q.pay.base)} base payment${q.pay.bonus ? ` and a performance bonus of ${money(q.pay.bonus.perUnit)} per result up to ${money(q.pay.bonus.cap)}` : ""} before work starts. Base payment is released on approval and no later than 30 days after the work is completed. Unearned bonus funds are refunded to the Business after the tracking window.</li>
       ${q.loot && q.loot.item ? `<li><b>Product or store credit.</b> ${esc(q.loot.item)}, retail value ${money(q.loot.value)}, reported as income to the Creator.</li>` : ""}
@@ -474,6 +474,7 @@ function boardList(params) {
   if (tier !== "all") list = list.filter(q => q.tier === tier);
   if (plat !== "all") list = list.filter(q => q.platforms.some(p => p.p === plat));
   if (mine && c) list = list.filter(q => eligibility(c, q).ok);
+  if (params.get("fav") && c) list = list.filter(q => isFav("business:" + q.businessId));
   const pay = q => q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0);
   const due = q => q.deadline.type === "days" ? q.deadline.days : Math.round((new Date(q.deadline.date) - Date.now()) / 864e5);
   list.sort(sort === "pay" ? (a, b) => pay(b) - pay(a) : sort === "deadline" ? (a, b) => due(a) - due(b) : (a, b) => a.hoursAgo - b.hoursAgo);
@@ -497,7 +498,8 @@ function pageBoard(params) {
       ${opts("tier", params.get("tier") || "all", [["all", "All tiers"], ...TIERS.map(t => [t, "Tier " + t])])}
       ${opts("plat", params.get("plat") || "all", [["all", "All platforms"], ...Object.entries(PLATFORMS)])}
       ${opts("sort", params.get("sort") || "new", [["new", "Newest"], ["pay", "Highest pay"], ["deadline", "Soonest deadline"]])}
-      ${c ? `<label class="inline-check"><input type="checkbox" name="mine" ${params.get("mine") === "1" ? "checked" : ""}> Only quests I can take</label>` : ""}
+      ${c ? `<label class="inline-check"><input type="checkbox" name="mine" ${params.get("mine") === "1" ? "checked" : ""}> Only quests I can take</label>
+        <label class="inline-check"><input type="checkbox" name="fav" ${params.get("fav") ? "checked" : ""}> From my favorite businesses</label>` : ""}
     </form>
     <p class="muted small" id="boardCount"></p>
     <div class="grid" id="boardGrid"></div>
@@ -565,7 +567,7 @@ function pageQuest(id) {
       <div>
         <div class="qc-top">${tierBadge(q.tier, "lg")}<span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+ only</span>` : ""}${q.openToRising ? `<span class="pill">Open to rising talent</span>` : ""}<span class="push">${shareBlock(pageURL("#/quest/" + q.id), q.title + " on GuildPost")}</span></div>
         <h1 class="detail-title">${esc(q.title)}</h1>
-        <p class="byline">${b.id ? `<a href="#/business/${b.id}">${esc(b.name)}</a>` : esc(b.name)}${b.city ? " · " + esc(b.city) : ""} ${(b.verified || []).length ? `<span class="pill ok">Verified business</span>` : ""}</p>
+        <p class="byline">${b.id ? `<a href="#/business/${b.id}">${esc(b.name)}</a>` : esc(b.name)}${b.city ? " · " + esc(b.city) : ""} ${(b.verified || []).length ? `<span class="pill ok">Verified business</span>` : ""} ${b.id ? favButton("business:" + b.id, true) : ""}</p>
         ${questBody(q)}
         ${c && !t && eligibility(c, q).ok ? `
         <div class="card sign-box" id="signBox" hidden>
@@ -587,6 +589,16 @@ function pageQuest(id) {
     </div>
   </div>`;
 }
+function tagsHTML(q) {
+  const t = tagsOf(q);
+  if (!q.tags) return "";
+  const tags = t.hashtags.map(h => `<span class="chip static">${esc(h)}</span>`).join("");
+  return `<h3>Hashtags and tags</h3>
+    <dl class="facts">
+      <dt>Hashtags ${info("hashtags")}</dt><dd>${t.hashtagMode === "none" ? "None" : t.hashtagMode === "creator" ? "Creator's choice" : `<span class="tag-chips">${tags}</span>${t.hashtagMode === "both" ? `<small class="muted">Required. The creator may add their own.</small>` : `<small class="muted">Required. Use these only.</small>`}`}</dd>
+      <dt>Tag the business ${info("tagbiz")}</dt><dd>${t.tagBusiness ? `Yes: ${esc(t.handle)}` : "Not required"}</dd>
+    </dl>`;
+}
 function questBody(q) {
   return `
   <div class="card">
@@ -594,6 +606,7 @@ function questBody(q) {
     <ul class="plain-list">${q.deliverables.map(d => `<li>${esc(d)}</li>`).join("")}</ul>
     <h3>Approval checklist ${info("checklist")}</h3>
     <ul class="ticks">${q.checklist.map(d => `<li>${esc(d)}</li>`).join("")}</ul>
+    ${tagsHTML(q)}
   </div>
   <div class="card">
     <h2>Payment ${aka("Bounty")}</h2>
@@ -637,6 +650,7 @@ function pageCreator(id) {
         <p class="eyebrow">${isMe ? "Your adventurer profile" : "Adventurer"}</p>
         <h1>${esc(c.name)}</h1>
         <p class="muted">${esc(c.handle)} · ${esc(c.city)}</p>
+        ${favButton("creator:" + id)}
         <div class="rank-line">${rankEmblem(st.rank.id, 40)}<div><b>${st.rank.name}</b><small>Home tier ${st.rank.tier} ${info("rank")}</small></div></div>
         ${st.placed ? `<p><span class="pill">${st.provisional ? "Provisional placement" : "Placed"}</span></p>` : ""}
         ${st.probation ? `<p><span class="pill no">On probation</span></p>` : ""}
@@ -657,7 +671,7 @@ function pageCreator(id) {
           <a class="small" href="#/guide#xp">How ranks and XP work</a>
         </div>
         <div class="card">
-          <h2>Badges</h2>
+          <div class="card-head"><h2>Badges</h2><a class="small" href="#/guide#badges">All achievements and badges</a></div>
           <div class="badges">${badgesFor(c).map(b => `<div class="badge ${b.earned ? "" : "locked"}" title="${esc(b.note)}"><span class="badge-ico">${b.icon}</span><b>${esc(b.name)}</b><small>${b.earned ? esc(b.note) : "Not yet"}</small></div>`).join("")}</div>
         </div>
         <div class="card">
@@ -694,6 +708,7 @@ function pageBusiness(id) {
       <div>
         <p class="eyebrow">${isMe ? "Your business profile" : "Business"}</p>
         <h1>${esc(b.name)}</h1>
+        ${favButton("business:" + id)}
         <p class="muted">${catLabel(b.category)} · ${esc(b.city)} · ${esc(b.plan)} plan</p>
         <p>${esc(b.about)}</p>
         <div class="chips wrap-chips">${b.verified.map(v => `<span class="pill ok">✓ ${esc(v)}</span>`).join("")}</div>
@@ -714,7 +729,8 @@ function pageBusiness(id) {
         ${group("review", "Ready for review", q => `#/preview/${q.id}`)}
         ${group("scheduled", "Scheduled", q => `#/preview/${q.id}`)}
         ${group("live", "Live", q => `#/quest/${q.id}`)}
-      </div>` : `
+      </div>
+      ${templatesSection(id)}` : `
       <h2 class="section-title">Open quests</h2>
       <div class="grid">${mine.filter(q => q.status === "live").map(q => questCard(q)).join("") || `<p class="muted">No open quests.</p>`}</div>`}
   </div>`;
@@ -732,6 +748,7 @@ function pageCreators(params) {
       ${opts("plat", params.get("plat") || "all", [["all", "All platforms"], ...Object.entries(PLATFORMS)])}
       ${opts("niche", params.get("niche") || "all", [["all", "All niches"], ...NICHES.map(n => [n, n])])}
       ${opts("sort", params.get("sort") || "rank", [["rank", "Highest rank"], ["rating", "Best rated"], ["quests", "Most quests"]])}
+      ${isBiz() ? `<label class="inline-check"><input type="checkbox" name="fav" ${params.get("fav") ? "checked" : ""}> Favorites only</label>` : ""}
     </form>
     <p class="muted small" id="rosterCount"></p>
     <div class="grid" id="rosterGrid"></div>
@@ -745,19 +762,34 @@ function renderRosterGrid() {
   if ((p.get("rank") || "all") !== "all") list = list.filter(c => standing(c).rank.id === p.get("rank"));
   if ((p.get("plat") || "all") !== "all") list = list.filter(c => c.platforms[p.get("plat")]);
   if ((p.get("niche") || "all") !== "all") list = list.filter(c => c.niches.includes(p.get("niche")));
+  if (p.get("fav") && isBiz()) list = list.filter(c => isFav("creator:" + c.id));
   const sort = p.get("sort") || "rank";
   list.sort(sort === "rating" ? (a, b) => b.rating - a.rating : sort === "quests" ? (a, b) => b.questsDone - a.questsDone : (a, b) => rankIdx(standing(b).rank.id) - rankIdx(standing(a).rank.id));
   $("#rosterGrid").innerHTML = list.map(c => {
     const st = standing(c);
     return `<a class="roster-card" href="#/creator/${c.id}">${faceFor(c, 64)}
-      <div><h3>${esc(c.name)}</h3><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
+      <div><h3>${esc(c.name)}${isBiz() && isFav("creator:" + c.id) ? ` <span class="fav-mark" title="In your favorites">♥<span class="sr"> Favorite</span></span>` : ""}</h3><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
       <p class="small"><b>${st.rank.name}</b> · tier ${st.rank.tier} · ${c.questsDone} quests · ${c.rating.toFixed(1)}★</p></div></a>`;
   }).join("") || `<p class="muted">No creators match.</p>`;
   $("#rosterCount").textContent = `${list.length} creator${list.length === 1 ? "" : "s"}`;
 }
 
 /* ---------- Plan a quest (businesses only) ---------- */
-const LIMITS = { title: 70, line: 150, lines: 10, bonusKind: 80, lootItem: 80, other: 40, custom: 2000, reason: 200 };
+const LIMITS = { title: 70, line: 150, lines: 10, bonusKind: 80, lootItem: 80, other: 40, custom: 2000, reason: 200, hashtags: 200, handle: 60 };
+const MAX_HASHTAGS = 10;
+const HASHTAG_MODES = { required: "We set them", both: "We set some, the creator can add more", creator: "The creator chooses", none: "No hashtags" };
+/* Default hashtags and tagging for older quests that predate these fields. */
+const tagsOf = q => q.tags || { hashtagMode: "creator", hashtags: [], tagBusiness: false, handle: "" };
+const suggestedHandle = b => "@" + String(b.name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/* "wine country, #Sonoma Napa" → ["#winecountry"...]: split on commas/spaces, keep letters, numbers and _ */
+function parseHashtags(text) {
+  const out = [];
+  String(text || "").split(/[\s,]+/).forEach(w => {
+    const t = w.replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, "");
+    if (t && !out.some(x => x.toLowerCase() === "#" + t.toLowerCase())) out.push("#" + t);
+  });
+  return out;
+}
 function pagePlan(params) {
   if (!isBiz()) return `
     <div class="wrap page narrow"><div class="card center">
@@ -769,25 +801,34 @@ function pagePlan(params) {
   const editId = params.get("edit");
   const e = editId ? findQuest(editId) : null;
   if (editId && (!e || !ownsQuest(e))) return notFound();
-  const v = e || {
+  // Start from a saved template or copy a past quest (campaigns.js); dates are cleared.
+  const tpl = !e && params.get("tpl") ? templateById(params.get("tpl")) : null;
+  const copyOf = !e && params.get("from") ? findQuest(params.get("from")) : null;
+  if ((params.get("tpl") && !tpl) || (copyOf && !ownsQuest(copyOf))) return notFound();
+  const fromSaved = tpl ? clearDates(tpl.quest) : copyOf ? clearDates(copyOf) : null;
+  const v = e || fromSaved || {
     title: "Weekend Tasting Feature", category: "wine", alcohol: true, tier: "", openToRising: false,
     platforms: [{ p: "instagram", min: 3000 }], platformMode: "all", minEngagement: 40, niches: ["wine", "lifestyle"], otherNiche: "",
     deliverables: ["1 Instagram Reel (30–60s)", "3 story frames on visit day"],
     checklist: ["Show the tasting room", "Say the business name in the first 5 seconds", "#ad or Paid Partnership label"],
     revisions: 2, deadline: { type: "days", days: 21 }, slots: 3, usage: "repost90", liveDays: 90, ongoing: false,
     pay: { model: "both", base: 200, bonus: { kind: "Sales (unique code)", perUnit: 20, cap: 200 } },
-    loot: { item: "Tasting for two", value: 80 }, customTerms: ""
+    loot: { item: "Tasting for two", value: 80 }, customTerms: "",
+    tags: { hashtagMode: "both", hashtags: ["#" + biz.name.replace(/[^A-Za-z0-9]/g, "")], tagBusiness: true, handle: suggestedHandle(biz) }
   };
+  const tg = tagsOf(v);
+  const check = fromSaved ? " check-me" : ""; // highlight fields that usually change between runs
   const plat = k => v.platforms.find(p => p.p === k);
   const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
   return `
   <div class="wrap page">
     <div class="page-head"><h1>${e ? "Edit quest" : "Plan a quest"}</h1><p class="greet">Posting as <b>${esc(biz.name)}</b>. Next step: a full preview you can share before anything goes live.</p></div>
+    ${e ? "" : templatePicker(tpl, copyOf)}
     <div class="live-mini" id="liveMini" aria-hidden="true"></div>
     <div class="detail">
       <form id="planForm" class="card form" novalidate data-edit="${e ? e.id : ""}">
         <h2><span class="step">1</span> The quest</h2>
-        <label>Title <input name="title" required data-max="${LIMITS.title}" value="${esc(v.title)}"></label>
+        <label class="${check.trim()}">Title <input name="title" required data-max="${LIMITS.title}" value="${esc(v.title)}"></label>
         <label>Category <select name="category">${Object.entries(CATEGORIES).map(([k, l]) => `<option value="${k}" ${v.category === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="inline"><input type="checkbox" name="alcohol" ${v.alcohol ? "checked" : ""}> Involves alcohol (21+ creators, mostly 21+ audience)</label>
 
@@ -811,7 +852,7 @@ function pagePlan(params) {
         <h2><span class="step">3</span> Deliverables and approval</h2>
         <label>Deliverables (one per line) <textarea name="deliverables" rows="3" data-lines="${LIMITS.lines}" data-linemax="${LIMITS.line}">${esc(v.deliverables.join("\n"))}</textarea></label>
         <label>Approval checklist (one per line) ${info("checklist")} <textarea name="checklist" rows="4" data-lines="${LIMITS.lines}" data-linemax="${LIMITS.line}">${esc(v.checklist.join("\n"))}</textarea></label>
-        <fieldset>
+        <fieldset class="${check.trim()}">
           <legend>Deadline ${info("deadline")}</legend>
           <div class="deadline-row"><label class="inline"><input type="radio" name="deadlineType" value="days" ${v.deadline.type === "days" ? "checked" : ""}> Within</label>
             <input type="number" inputmode="numeric" name="deadlineDays" value="${v.deadline.days || 21}" min="3" max="180" aria-label="Days after signing"><span>days of signing</span></div>
@@ -820,7 +861,7 @@ function pagePlan(params) {
         </fieldset>
         <div class="row3">
           <label>Revision rounds ${info("revisions")} <input type="number" inputmode="numeric" name="revisions" value="${v.revisions}" min="0" max="5"></label>
-          <label>Creator slots ${info("slots")} <input type="number" inputmode="numeric" name="slots" value="${v.slots}" min="1" max="50"></label>
+          <label class="${check.trim()}">Creator slots ${info("slots")} <input type="number" inputmode="numeric" name="slots" value="${v.slots}" min="1" max="50"></label>
         </div>
         <label>Usage rights ${info("usage")} <select name="usage">${Object.entries(USAGE_RIGHTS).map(([k, l]) => `<option value="${k}" ${v.usage === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <fieldset>
@@ -829,11 +870,25 @@ function pagePlan(params) {
           <label class="inline"><input type="checkbox" name="ongoing" ${v.ongoing ? "checked" : ""}> Ongoing: stays live until both sides agree otherwise</label>
         </fieldset>
 
-        <h2><span class="step">4</span> Payment ${aka("Bounty")}</h2>
+        <h2><span class="step">4</span> Hashtags and tags</h2>
+        <fieldset>
+          <legend>Hashtags ${info("hashtags")}</legend>
+          <div class="checkrow">${Object.entries(HASHTAG_MODES).map(([k, l]) => `<label class="inline"><input type="radio" name="hashtagMode" value="${k}" ${tg.hashtagMode === k ? "checked" : ""}> ${l}</label>`).join("")}</div>
+          <label class="hashtag-field">Your hashtags <span class="muted small">(up to ${MAX_HASHTAGS})</span> <input name="hashtags" data-max="${LIMITS.hashtags}" value="${esc(tg.hashtags.join(" "))}" placeholder="#BrambleguardCellars #SonomaValley" autocapitalize="off" spellcheck="false"></label>
+          <div class="hashtag-preview" id="hashtagPreview" aria-live="polite"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Tag your business in the post? ${info("tagbiz")}</legend>
+          <div class="checkrow"><label class="inline"><input type="radio" name="tagBusiness" value="yes" ${tg.tagBusiness ? "checked" : ""}> Yes, tag or @mention us</label>
+            <label class="inline"><input type="radio" name="tagBusiness" value="no" ${tg.tagBusiness ? "" : "checked"}> No</label></div>
+          <label class="handle-field">Account to tag <input name="handle" data-max="${LIMITS.handle}" value="${esc(tg.handle || suggestedHandle(biz))}" autocapitalize="off" spellcheck="false" placeholder="@yourbusiness"></label>
+        </fieldset>
+
+        <h2><span class="step">5</span> Payment ${aka("Bounty")}</h2>
         <div class="checkrow" role="radiogroup" aria-label="Pay model">
           ${[["deliverable", "Per deliverable"], ["result", "Per result"], ["both", "Both"]].map(([k, l]) => `<label class="inline"><input type="radio" name="model" value="${k}" ${v.pay.model === k ? "checked" : ""}> ${l}</label>`).join("")}
         </div>
-        <label>Base payment per creator ($) <input type="number" inputmode="numeric" name="base" value="${v.pay.base}" min="0" step="25"></label>
+        <label class="${check.trim()}">Base payment per creator ($) <input type="number" inputmode="numeric" name="base" value="${v.pay.base}" min="0" step="25"></label>
         <div class="row3">
           <label>Performance bonus for ${info("bonus")} <input name="bonusKind" data-max="${LIMITS.bonusKind}" value="${esc(v.pay.bonus ? v.pay.bonus.kind : "Sales (unique code)")}"></label>
           <label>$ per result <input type="number" inputmode="numeric" name="perUnit" value="${v.pay.bonus ? v.pay.bonus.perUnit : 20}" min="0"></label>
@@ -844,18 +899,19 @@ function pagePlan(params) {
           <label>Retail value ($) <input type="number" inputmode="numeric" name="lootValue" value="${v.loot.value || 0}" min="0"></label>
         </div>
 
-        <h2><span class="step">5</span> Quest tier ${info("tier")}</h2>
+        <h2><span class="step">6</span> Quest tier ${info("tier")}</h2>
         <div class="suggest" id="tierSuggest"></div>
         <label>Tier <select name="tier">${TIERS.map(t => `<option value="${t}">${t === "S+" ? "S+ (invite-only, Elites)" : "Tier " + t + " · " + (RANKS.find(r => r.tier === t) || {}).name + "s"}</option>`).join("")}</select></label>
         <label class="override-field" hidden>Why a different tier? (needed when moving more than one tier) <input name="tierReason" data-max="${LIMITS.reason}" value="${esc(v.tierReason || "")}"></label>
         <label class="inline"><input type="checkbox" name="openToRising" ${v.openToRising ? "checked" : ""}> Open to rising talent ${info("rising")}</label>
 
-        <h2><span class="step">6</span> Agreement</h2>
+        <h2><span class="step">7</span> Agreement</h2>
         <p class="small">Every quest uses the standard agreement. <button type="button" class="linkbtn" data-toggle="#stdAgreement">Preview the standard agreement</button></p>
         <div id="stdAgreement" class="std-agree" hidden></div>
         <label>Custom terms (optional) ${info("custom")} <textarea name="customTerms" rows="4" data-max="${LIMITS.custom}" placeholder="e.g. visiting hours, parking, brand words to avoid">${esc(v.customTerms || "")}</textarea></label>
 
         <div class="form-actions">
+          <button class="btn lg" type="submit" data-save="template">Save as template</button>
           <button class="btn lg" type="submit" data-save="draft">Save draft</button>
           <button class="btn primary lg" type="submit" data-save="review">Preview &amp; review →</button>
         </div>
@@ -886,7 +942,13 @@ function readForm(form) {
       bonus: model === "deliverable" ? null : { kind: f.get("bonusKind") || "Results", perUnit: +f.get("perUnit") || 0, cap: +f.get("cap") || 0 }
     },
     loot: { item: String(f.get("lootItem") || "").trim(), value: +f.get("lootValue") || 0 },
-    customTerms: String(f.get("customTerms") || "").trim()
+    customTerms: String(f.get("customTerms") || "").trim(),
+    tags: {
+      hashtagMode: f.get("hashtagMode") || "creator",
+      hashtags: ["required", "both"].includes(f.get("hashtagMode")) ? parseHashtags(f.get("hashtags")) : [],
+      tagBusiness: f.get("tagBusiness") === "yes",
+      handle: f.get("tagBusiness") === "yes" ? String(f.get("handle") || "").trim().replace(/^@*/, "@").replace(/^@$/, "") : ""
+    }
   };
 }
 
@@ -899,6 +961,14 @@ function updatePlan(first) {
   form.liveDays.disabled = form.ongoing.checked;
   form.deadlineDays.disabled = form.deadlineType.value !== "days";
   form.deadlineDate.disabled = form.deadlineType.value !== "date";
+  const setsTags = ["required", "both"].includes(form.hashtagMode.value);
+  form.hashtags.disabled = !setsTags;
+  form.handle.disabled = form.tagBusiness.value !== "yes";
+  const tagsNow = parseHashtags(form.hashtags.value);
+  $("#hashtagPreview").innerHTML = setsTags
+    ? (tagsNow.length ? tagsNow.slice(0, MAX_HASHTAGS).map(t => `<span class="chip static">${esc(t)}</span>`).join("") : `<span class="muted small">Your hashtags will show here.</span>`)
+      + (form.hashtagMode.value === "both" ? `<span class="muted small">+ the creator's own</span>` : "")
+    : `<span class="muted small">${form.hashtagMode.value === "creator" ? "Creators add the hashtags they think fit." : "Creators won't be asked to use hashtags."}</span>`;
   $("#engOut").textContent = ordinal(+form.minEngagement.value);
   const sugg = suggestTier(readForm(form));
   if (first) { const ed = findQuest(form.dataset.edit); form.tier.value = ed ? ed.tier : sugg.tier; tierTouched = !!ed; }
@@ -921,6 +991,10 @@ function updatePlan(first) {
   if (!q.checklist.length) warnings.push("Add a checklist item so approval is clear for both sides.");
   if (!q.checklist.some(x => /#ad|paid partnership|disclos/i.test(x))) warnings.push("Add an #ad or Paid Partnership item. Disclosure is required for sponsored posts.");
   if (q.deadline.type === "date" && !q.deadline.date) warnings.push("Pick a deadline date.");
+  if (["required", "both"].includes(q.tags.hashtagMode) && !q.tags.hashtags.length) warnings.push("Add at least one hashtag, or let the creator choose.");
+  if (q.tags.hashtags.length > MAX_HASHTAGS) warnings.push(`Keep it to ${MAX_HASHTAGS} hashtags.`);
+  else if (q.tags.hashtags.length > 5) warnings.push("Long hashtag lists crowd the caption. Consider 3 to 5.");
+  if (q.tags.tagBusiness && !/^@[A-Za-z0-9._]{2,}$/.test(q.tags.handle)) warnings.push("Add the account to tag, like @yourbusiness.");
   if (gap > 1 && q.tier !== "S+" && !q.tierReason) warnings.push(`Tier ${q.tier} is more than one tier from the suggestion (${sugg.tier}). Add a reason.`);
   const qa = q.platforms.length ? qualified(q) : { total: 0, home: 0, step: 0, stretch: 0 };
   if (q.tier === "S+") warnings.push("S+ is invite-only: you'll choose Elites to invite after posting.");
@@ -1161,6 +1235,16 @@ function pageGuide() {
       <h3>Probation</h3>
       <p>Ranks never drop. If your on-time rate falls below 80% or your satisfaction score below your rank's minimum, you can take step-down quests only until it recovers.</p>
     </div>
+    <div class="card" id="badges" tabindex="-1">
+      <h2>Achievements and badges</h2>
+      <p class="notice-soft small"><b>Proposal, not final.</b> Items marked <span class="pill ok">In demo</span> already show on profiles. Items marked <span class="pill">Proposed</span> are suggestions to approve, change or drop. Names, thresholds and badge art are all open.</p>
+      <p class="small">An <b>achievement</b> is what you do; its <b>badge</b> is the mark that shows on your profile. Proposed rules: badges never expire and are never taken away (except for fraud), there are no streaks, nothing is earned by spending money, and each badge tells the other side something useful.</p>
+      ${BADGE_CATALOG.map(g => `
+        <h3>${esc(g.group)} <span class="muted small">· ${g.who === "Both" ? "Merchants and Adventurers" : g.who + "s"}</span></h3>
+        <ul class="badge-catalog">${g.items.map(b => `
+          <li><span class="badge-ico" aria-hidden="true">${esc(b.icon)}</span>
+            <div><b>${esc(b.name)}</b> ${b.status === "demo" ? `<span class="pill ok">In demo</span>` : `<span class="pill">Proposed</span>`}<p class="small">${esc(b.how)}</p></div></li>`).join("")}</ul>`).join("")}
+    </div>
     <div class="card">
       <h2>For businesses</h2>
       <h3>Quest tiers</h3><p>We suggest a tier from production effort, number of deliverables, follower requirements, usage rights and how long the post stays live, regulated categories, tight deadlines, and pay. You can change it; moving more than one tier asks for a reason.</p>
@@ -1175,7 +1259,7 @@ function pageGuide() {
     </div>
     <div class="card">
       <h2>Accessibility</h2>
-      <p>Use the accessibility button (bottom left) to change text size, turn on high contrast, underline links, add text spacing or reduce motion. The site works with keyboard navigation and screen readers, and badges always carry text, so colour is never the only cue.</p>
+      <p>Use the accessibility button (bottom left unless you move it) to change text size, turn on high contrast, underline links, add text spacing, reduce motion or switch to dark mode. <a href="#/settings/display">Display settings</a> let you choose light, dark or your device's setting, and move the floating buttons to another corner. The site works with keyboard navigation and screen readers, and badges always carry text, so colour is never the only cue.</p>
     </div>
   </div>`;
 }
@@ -1313,7 +1397,7 @@ function render(keepScroll) {
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.05";
+  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.06";
 
   if (parts[0] === "board") { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
   if (parts[0] === "creators") { renderRosterGrid(); bindToolbar("#rosterTools", "creators", renderRosterGrid); }
@@ -1328,6 +1412,7 @@ function render(keepScroll) {
     if (parts[0]) $("#app").focus({ preventScroll: true });
   }
   if (location.hash.includes("#xp")) document.getElementById("xp")?.scrollIntoView();
+  if (location.hash.includes("#badges")) document.getElementById("badges")?.scrollIntoView();
 }
 
 /* Search/filter toolbars update the address and the list without a full re-render. */
@@ -1357,7 +1442,8 @@ function bindPlanForm() {
   form.addEventListener("submit", e => {
     e.preventDefault();
     const warnings = updatePlan();
-    const blocking = warnings.filter(w => /lines|characters|platform|content fit|deadline date|Add a reason/.test(w));
+    if (mode === "template") { saveTemplate(readForm(form)); return; }
+    const blocking = warnings.filter(w => /lines|characters|platform|content fit|deadline date|Add a reason|at least one hashtag|to \d+ hashtags|account to tag/.test(w));
     if (mode === "review" && blocking.length) { toast("Fix the highlighted items first"); $("#livePanel").scrollIntoView({ block: "nearest" }); return; }
     const q = readForm(form);
     const existing = findQuest(form.dataset.edit);
@@ -1430,16 +1516,29 @@ function shareLink(url, title) {
 /* ============================================================
    12. FLOATING BUTTONS, MENU, PANELS
    ============================================================ */
-const menuBtn = $("#menuBtn"), menuPanel = $("#menuPanel");
+const menuBtn = $("#menuBtn"), menuBtnTop = $("#menuBtnTop"), menuPanel = $("#menuPanel");
+// Desktop (wider than 860px) uses the menu button in the top bar; phones use the floating one.
+const desktopNav = () => matchMedia("(min-width: 861px)").matches;
+const activeMenuBtn = () => desktopNav() ? menuBtnTop : menuBtn;
 const a11yBtn = $("#a11yBtn"), a11yPanel = $("#a11yPanel");
 const cookiePanel = $("#cookiePanel");
 
-function setMenu(open) {
+function setMenu(open, focusFirst = true) {
+  if (!open) { hoverOpened = false; menuPinned = false; }
+  menuPanel.dataset.mode = desktopNav() ? "top" : "fab";
+  if (open && desktopNav()) {
+    // Drop the desktop menu down from just under the top-bar button, aligned to its right edge.
+    const r = menuBtnTop.getBoundingClientRect();
+    document.documentElement.style.setProperty("--menu-top", Math.round(r.bottom + 8) + "px");
+    document.documentElement.style.setProperty("--menu-right", Math.round(document.documentElement.clientWidth - r.right) + "px");
+  }
   menuPanel.hidden = !open;
-  menuBtn.setAttribute("aria-expanded", open);
-  menuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  [menuBtn, menuBtnTop].forEach(b => {
+    b.setAttribute("aria-expanded", open);
+    b.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  });
   document.body.classList.toggle("menu-open", open);
-  if (open) { setA11y(false); menuPanel.querySelector("a").focus(); }
+  if (open) { setA11y(false); if (focusFirst) menuPanel.querySelector("a").focus(); }
 }
 function setA11y(open) {
   a11yPanel.hidden = !open;
@@ -1464,6 +1563,34 @@ function applyA11y() {
 function saveA11y() { store.set("a11y", a11y); applyA11y(); }
 
 menuBtn.addEventListener("click", () => setMenu(menuPanel.hidden));
+/* Desktop menu: opens when the pointer rests on the three-line button, closes shortly after
+   the pointer leaves both the button and the menu. Click and keyboard work too, because
+   hover alone fails touch screens, keyboards and screen readers. */
+const canHover = matchMedia("(hover: hover) and (pointer: fine)");
+let hoverTimer = null, hoverOpened = false, menuPinned = false;
+const hoverOn = () => desktopNav() && canHover.matches;
+[menuBtnTop, menuPanel].forEach(el => {
+  el.addEventListener("mouseenter", () => {
+    if (!hoverOn()) return;
+    clearTimeout(hoverTimer);
+    if (menuPanel.hidden) hoverTimer = setTimeout(() => { setMenu(true, false); hoverOpened = true; }, 120);
+  });
+  el.addEventListener("mouseleave", () => {
+    if (!hoverOn()) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => { if (!menuPinned && !menuPanel.contains(document.activeElement)) setMenu(false); }, 350);
+  });
+});
+menuBtnTop.addEventListener("click", e => {
+  clearTimeout(hoverTimer);
+  // A click on a menu that hover just opened keeps it open (and pins it) instead of closing it.
+  if (!menuPanel.hidden && hoverOpened) { hoverOpened = false; menuPinned = true; return; }
+  hoverOpened = false;
+  const opening = menuPanel.hidden;
+  setMenu(opening, e.detail === 0); // keyboard opens move focus into the menu
+  menuPinned = opening; // a clicked-open menu stays until you click away, press Esc or pick a link
+});
+window.addEventListener("resize", () => { if (!menuPanel.hidden && desktopNav() !== (menuPanel.dataset.mode === "top")) setMenu(false); });
 a11yBtn.addEventListener("click", () => setA11y(a11yPanel.hidden));
 $("#topBtn").addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: a11y.rm || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -1481,7 +1608,7 @@ $$("[data-consent]").forEach(b => b.addEventListener("click", () => {
 $$(".viewas-select").forEach(sel => sel.addEventListener("change", () => { switchView(sel.value); setMenu(false); render(); }));
 
 document.addEventListener("click", e => {
-  if (!menuPanel.hidden && !e.target.closest("#menuPanel, #menuBtn")) setMenu(false);
+  if (!menuPanel.hidden && !e.target.closest("#menuPanel, #menuBtn, #menuBtnTop")) setMenu(false);
   if (!a11yPanel.hidden && !e.target.closest("#a11yPanel, #a11yBtn")) setA11y(false);
   if (e.target.closest("#menuPanel a")) setMenu(false);
   if (!e.target.closest(".share")) $$(".share-menu").forEach(m => { m.hidden = true; });
@@ -1611,7 +1738,7 @@ document.addEventListener("submit", e => {
 
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if (!menuPanel.hidden) { setMenu(false); menuBtn.focus(); }
+  if (!menuPanel.hidden) { setMenu(false); activeMenuBtn().focus(); }
   if (!a11yPanel.hidden) { setA11y(false); a11yBtn.focus(); }
   $$(".info-pop").forEach(p => { p.hidden = true; });
 });

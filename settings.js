@@ -169,7 +169,7 @@ window.openSocial = provider => {
 /* ---------- settings pages ---------- */
 const SECTIONS = () => [
   ["account", "Account"], ["security", "Sign-in & security"], ["notifications", "Notifications"],
-  isBiz() ? ["billing", "Billing & plan"] : ["payouts", "Payouts & tax"], ["privacy", "Privacy & data"]
+  isBiz() ? ["billing", "Billing & plan"] : ["payouts", "Payouts & tax"], ["display", "Display"], ["privacy", "Privacy & data"]
 ];
 const sampleNote = () => ownAccount() ? "" : `<p class="notice-soft small">This is a sample account. Changes are kept in this browser only${consent === "all" ? "" : " until you close the tab"}.</p>`;
 function addressFields(prefix, a = {}, label = "Address") {
@@ -195,9 +195,15 @@ const fmtPhone = p => p ? `(${p.slice(2, 5)}) ${p.slice(5, 8)}-${p.slice(8)}` : 
 const maskPhone = p => p ? `(•••) •••-${p.slice(-4)}` : "";
 
 function pageSettings(parts) {
-  if (isGuest()) return `<div class="wrap page narrow"><div class="card center"><h1>Settings</h1><p>Sign in to manage your account.</p><a class="btn primary" href="#/signin?next=%23%2Fsettings">Sign in</a></div></div>`;
+  // Display settings work signed out too: they only change this device.
+  if (isGuest() && parts[1] === "display") return `
+  <div class="wrap page narrow">
+    <div class="page-head"><h1>Display</h1><p class="greet">Theme and button positions for this device. <a href="#/signin?next=%23%2Fsettings">Sign in</a> for account settings.</p></div>
+    ${secDisplay()}
+  </div>`;
+  if (isGuest()) return `<div class="wrap page narrow"><div class="card center"><h1>Settings</h1><p>Sign in to manage your account.</p><a class="btn primary" href="#/signin?next=%23%2Fsettings">Sign in</a><p class="small" style="margin-top:1rem">Theme and button positions don't need an account: <a href="#/settings/display">Display settings</a></p></div></div>`;
   const sec = SECTIONS().some(([k]) => k === parts[1]) ? parts[1] : "account";
-  const body = { account: secAccount, security: secSecurity, notifications: secNotifications, billing: secBilling, payouts: secPayouts, privacy: secPrivacy }[sec]();
+  const body = { account: secAccount, security: secSecurity, notifications: secNotifications, billing: secBilling, payouts: secPayouts, privacy: secPrivacy, display: secDisplay }[sec]();
   return `
   <div class="wrap page">
     <div class="page-head"><h1>Settings</h1><p class="greet">${esc(isBiz() ? findBiz(viewAs.id).name : creator(viewAs.id).name)} · ${esc(loginEmail())}</p></div>

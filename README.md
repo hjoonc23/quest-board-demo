@@ -1,4 +1,4 @@
-# GuildPost — clickable demo v0.05
+# GuildPost — clickable demo v0.06
 
 A clickable prototype of a quest board where businesses post paid content quests and verified creators ("adventurers") take them on. **Everything is fictional**: no real accounts, money or uploads.
 
@@ -6,7 +6,16 @@ Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01
 
 The name GuildPost is likely but still needs a trademark check.
 
-## What's new in v0.05
+## What's new in v0.06
+- **Desktop menu:** the row of nav links is gone. A three-line menu button at the top right opens the menu when you rest the pointer on it (click or keyboard work too, and a click keeps it open). It includes Favorites, Display, Settings and a clear **Sign out**.
+- **Display settings** (Settings > Display, also from the menu and the accessibility panel, and available signed out): **Light, Dark or System** theme, and **button positions** for phones. Put the menu buttons and the accessibility button in any of the four corners; moving one into the other's corner swaps them. Top corners line the buttons up in a row under the top bar. Saved as necessary storage, like accessibility settings. Light stays the default.
+- **Hashtags and tags** on "Plan a quest": set required hashtags, let the creator choose, or both; choose whether the post must tag your business and which account. Shown on the quest page and in the agreement.
+- **Templates:** save any quest as a template, start a new quest from a template or a copy of a past quest, and manage templates on your business page. Dates are cleared and the fields that usually change are highlighted. (Plans lists templates as a Pro feature; the demo opens them to every plan.)
+- **Favorites:** Merchants can favorite Adventurers and Adventurers can favorite Merchants, from profiles and quest pages. A Favorites page lists them, the Creators page can filter to favorites, and the Quest Board can show only quests from favorite businesses. Favorites are private.
+- **Achievements and badges (proposal):** the Guide lists every badge with how it's earned, marked "In demo" or "Proposed".
+- Fixed: the "Why a different tier?" field showed even when it wasn't needed.
+
+## v0.05
 - **Settings** (gear icon, or the menu): profile, sign-in email (re-verified by code), password, phone number for recovery (simulated text code), notification email and per-type email/text choices, billing details and plan (businesses), payouts and mailing address (creators), data download, and account deletion.
 - **Two-step verification with an authenticator app is real:** it follows RFC 6238, so Google Authenticator, Microsoft Authenticator, 1Password and similar apps produce working codes. Includes a QR code, a manual key, 10 one-time recovery codes, replay protection and a code step at sign-in. Text-message codes and "Continue with Google" are simulated.
 - **Legal pages** (drafts for attorney review): Privacy Policy (a true notice for this demo, plus a draft for the service), Terms of Service, Merchant Terms, Adventurer Terms, Standard Quest Agreement, Community Guidelines, Cookie & Storage Notice and Accessibility Statement. Linked from the footer and the sign-up forms.
@@ -31,7 +40,7 @@ The name GuildPost is likely but still needs a trademark check.
 - The menu shows your rank or plan. Old `#/post` and `#/tracker` links redirect.
 
 ## Files
-`index.html` (page shell) · `styles.css` · `data.js` (all demo data and rule numbers) · `app.js` (pages and logic) · `accounts.js` (sign-up and sign-in) · `settings.js` (settings and two-step verification) · `legal.js` (legal pages and directory) · `vendor/qrcode.js` (QR codes; MIT licence, Kazuhiko Arase) · `fonts/` (self-hosted Fraunces + Inter, OFL).
+`index.html` (page shell) · `styles.css` · `data.js` (all demo data and rule numbers) · `app.js` (pages and logic) · `accounts.js` (sign-up and sign-in) · `settings.js` (settings and two-step verification) · `legal.js` (legal pages and directory) · `display.js` (theme and button positions) · `campaigns.js` (quest templates) · `favorites.js` · `vendor/qrcode.js` (QR codes; MIT licence, Kazuhiko Arase) · `fonts/` (self-hosted Fraunces + Inter, OFL).
 
 ## Privacy
 Storage needs your consent: choose None, Necessary (cookie choice + accessibility settings) or All (also demo activity). Uploaded photos and drafts stay in the browser tab and are never sent anywhere. Demo accounts you create are kept only with "All" storage; otherwise they disappear when you close the tab.

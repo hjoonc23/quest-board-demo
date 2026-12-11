@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>GuildPost · Demo v0.05</title>
+  <title>GuildPost · Demo v0.06</title>
   <meta name="description" content="Clickable demo of GuildPost: a quest board where businesses hire verified creators, with written agreements and payment held until approval. All data is fictional.">
   <meta name="theme-color" content="#5B1A36">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -11,11 +11,16 @@
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <script>
+    /* Apply the saved theme before the page paints, so dark mode doesn't flash light. */
+    try { var d = JSON.parse(localStorage.getItem("qb_display") || "null"); var t = d && d.theme || "light";
+      if (t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("theme-dark"); } catch (e) {}
+  </script>
 </head>
 <body>
   <a class="skip" href="#app">Skip to content</a>
 
-  <div class="demo-banner" role="note">Demo v0.05 · All businesses, creators, quests and numbers are fictional · No real accounts or money</div>
+  <div class="demo-banner" role="note">Demo v0.06 · All businesses, creators, quests and numbers are fictional · No real accounts or money</div>
 
   <!-- ============ Top bar ============ -->
   <header class="topbar">
@@ -24,19 +29,15 @@
         <span class="logo-seal" aria-hidden="true"></span>
         <span class="logo-word">GuildPost</span>
       </a>
-      <nav class="nav-desktop" aria-label="Main">
-        <a href="#/board">Quest Board</a>
-        <a href="#/creators">Creators</a>
-        <a href="#/plans">Plans</a>
-        <a href="#/guide">Guide</a>
-      </nav>
       <div class="top-actions">
         <a href="#/plan" class="plus-btn biz-only" data-tip="Plan a quest" aria-label="Plan a quest"><span aria-hidden="true">+</span></a>
         <a href="#/signin" class="guest-only signin-link">Sign in</a>
         <a href="#/join" class="guest-only btn small primary">Join</a>
-        <a href="#/settings" class="user-only settings-link" aria-label="Settings" data-tip="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
         <label class="viewas"><span>Demo: view as</span><select class="viewas-select"></select></label>
         <a href="#/me" class="profile-btn" aria-label="My profile"><span class="profile-face"></span></a>
+        <button type="button" class="menu-top" id="menuBtnTop" aria-label="Open menu" aria-expanded="false" aria-controls="menuPanel" aria-haspopup="true">
+          <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
       </div>
     </div>
   </header>
@@ -45,7 +46,7 @@
 
   <footer class="footer">
     <div class="footer-in">
-      <div class="footer-brand"><span class="logo-seal small" aria-hidden="true"></span><b>GuildPost</b> <span class="muted">· demo v0.05 · <a href="v0.01/">view v0.01</a></span></div>
+      <div class="footer-brand"><span class="logo-seal small" aria-hidden="true"></span><b>GuildPost</b> <span class="muted">· demo v0.06 · <a href="v0.01/">view v0.01</a></span></div>
       <div class="footer-links">
         <button type="button" class="linklike" data-open="cookies">Cookie settings</button>
         <button type="button" class="linklike" data-open="a11y">Accessibility tools</button>
@@ -60,8 +61,8 @@
   </footer>
 
   <!-- ============ Floating buttons ============ -->
-  <!-- Left: accessibility tools above back-to-top -->
-  <div class="fab-stack fab-left">
+  <!-- Accessibility tools and back-to-top. Its corner is set in Settings > Display (default bottom left). -->
+  <div class="fab-stack fab-left" data-pos="bl">
     <button type="button" class="fab" id="a11yBtn" aria-label="Accessibility tools" aria-expanded="false" aria-controls="a11yPanel">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2" fill="currentColor"/><path d="M4 8.5c2.6.8 5.3 1.2 8 1.2s5.4-.4 8-1.2M12 9.7v4.6m0 0-3.2 6.2M12 14.3l3.2 6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
@@ -70,8 +71,8 @@
     </button>
   </div>
 
-  <!-- Right (mobile only): plan a quest, profile, menu -->
-  <div class="fab-stack fab-right">
+  <!-- Phone and tablet: plan a quest, profile, menu. Corner set in Settings > Display (default bottom right). -->
+  <div class="fab-stack fab-right" data-pos="br">
     <a href="#/plan" class="fab fab-plus biz-only" aria-label="Plan a quest"><span aria-hidden="true">+</span></a>
     <a href="#/me" class="fab fab-profile" aria-label="My profile"><span class="profile-face"></span></a>
     <button type="button" class="fab fab-menu" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="menuPanel">
@@ -79,20 +80,22 @@
     </button>
   </div>
 
-  <!-- Mobile menu: opens up and to the left of the floating buttons -->
-  <nav class="menu-panel" id="menuPanel" aria-label="Main menu" hidden>
+  <!-- Main menu. Phone: opens beside the floating menu button. Desktop: drops down from the menu button at top right (opens on hover or click). -->
+  <nav class="menu-panel" id="menuPanel" aria-label="Main menu" data-pos="br" hidden>
     <a href="#/">Home</a>
     <a href="#/board">Quest Board</a>
     <a href="#/creators">Creators</a>
     <a href="#/plan" class="biz-only">Plan a quest</a>
+    <a href="#/favorites" class="user-only menu-fav">Favorites</a>
     <a href="#/plans">Plans</a>
     <a href="#/guide">Guide</a>
+    <a href="#/settings/display" class="menu-display">Display</a>
     <label class="menu-viewas"><span>Demo: view as</span><select class="viewas-select"></select></label>
     <div class="menu-status" id="menuStatus" aria-live="polite"></div>
   </nav>
 
   <!-- Accessibility tools -->
-  <div class="panel a11y-panel" id="a11yPanel" role="dialog" aria-labelledby="a11yTitle" hidden>
+  <div class="panel a11y-panel" id="a11yPanel" role="dialog" aria-labelledby="a11yTitle" data-pos="bl" hidden>
     <div class="panel-head"><h2 id="a11yTitle">Accessibility tools</h2><button type="button" class="icon-x" data-close="a11y" aria-label="Close accessibility tools">×</button></div>
     <div class="a11y-row">
       <span id="tsLabel">Text size</span>
@@ -106,6 +109,15 @@
     <label class="a11y-row switch"><span>Underline all links</span><input type="checkbox" data-a11y="ul"></label>
     <label class="a11y-row switch"><span>Extra text spacing</span><input type="checkbox" data-a11y="sp"></label>
     <label class="a11y-row switch"><span>Reduce motion</span><input type="checkbox" data-a11y="rm"></label>
+    <div class="a11y-row">
+      <span id="themeLabel">Theme</span>
+      <div class="seg seg-words" role="group" aria-labelledby="themeLabel">
+        <button type="button" data-theme-pick="light">Light</button>
+        <button type="button" data-theme-pick="dark">Dark</button>
+        <button type="button" data-theme-pick="system">System</button>
+      </div>
+    </div>
+    <p class="small"><a href="#/settings/display">Move these buttons</a></p>
     <button type="button" class="btn small" id="a11yReset">Reset</button>
     <p class="muted small">Saved only if you allow necessary storage in Cookie settings.</p>
   </div>
@@ -134,5 +146,8 @@
   <script src="vendor/qrcode.js"></script>
   <script src="settings.js"></script>
   <script src="legal.js"></script>
+  <script src="display.js"></script>
+  <script src="campaigns.js"></script>
+  <script src="favorites.js"></script>
 </body>
 </html>
