@@ -86,6 +86,15 @@ const INFO = {
   satisfaction: "Average of your last 50 ratings (or all, if fewer) × 20. A 4.5-star average is 90. Ratings under dispute don't count until resolved. It's a gate for ranking up, separate from XP."
 };
 
+/* Screen-reader names for the ⓘ buttons, so each one says what it explains. */
+const INFO_LABEL = {
+  tier: "About quest tiers", rising: "About rising talent", engagement: "About engagement", revisions: "About revision rounds",
+  slots: "About creator slots", usage: "About usage rights", live: "About how long the post stays up", killfee: "About the kill fee",
+  bonus: "About bonuses", loot: "About product credit", checklist: "About the review checklist", deadline: "About deadlines",
+  custom: "About custom terms", stages: "About quest stages", rank: "About ranks", businesses: "About distinct businesses",
+  hashtags: "About hashtags", tagbiz: "About tagging your business", templates: "About templates", satisfaction: "About the satisfaction score"
+};
+
 /* ---------- Businesses ---------- */
 const BUSINESSES = [
   { id: "b1", name: "Brambleguard Cellars", category: "wine", city: "Sonoma Valley", plan: "Pro",

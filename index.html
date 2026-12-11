@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=0.06.4">
+  <link rel="stylesheet" href="styles.css?v=0.06.5">
   <script>
     /* Apply the saved theme before the page paints, so dark mode doesn't flash light. */
     try { var d = JSON.parse(localStorage.getItem("qb_display") || "null"); var t = d && d.theme || "light";
@@ -20,7 +20,7 @@
 <body>
   <a class="skip" href="#app">Skip to content</a>
 
-  <div class="demo-banner" role="note">Demo v0.06 · All businesses, creators, quests and numbers are fictional · No real accounts or money</div>
+  <aside class="demo-banner" aria-label="Demo notice">Demo v0.06 · All businesses, creators, quests and numbers are fictional · No real accounts or money</aside>
 
   <!-- ============ Top bar ============ -->
   <header class="topbar">
@@ -65,6 +65,7 @@
        One holder per corner; display.js moves each button into the holder for its corner.
        Defaults: accessibility and back-to-top bottom left; plan a quest, profile and menu bottom right.
        On a computer only accessibility and back-to-top float (the rest live in the top bar). -->
+  <aside class="fab-layer" aria-label="Quick buttons">
   <div class="fab-stack" data-pos="tl"></div>
   <div class="fab-stack" data-pos="tr"></div>
   <div class="fab-stack" data-pos="bl">
@@ -82,6 +83,7 @@
       <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
     </button>
   </div>
+  </aside>
 
   <!-- Main menu. Phone: opens beside the floating menu button. Desktop: drops down from the menu button at top right (opens on hover or click). -->
   <nav class="menu-panel" id="menuPanel" aria-label="Main menu" data-pos="br" hidden>
@@ -142,14 +144,14 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=0.06.4"></script>
-  <script src="app.js?v=0.06.4"></script>
-  <script src="accounts.js?v=0.06.4"></script>
-  <script src="vendor/qrcode.js?v=0.06.4"></script>
-  <script src="settings.js?v=0.06.4"></script>
-  <script src="legal.js?v=0.06.4"></script>
-  <script src="display.js?v=0.06.4"></script>
-  <script src="campaigns.js?v=0.06.4"></script>
-  <script src="favorites.js?v=0.06.4"></script>
+  <script src="data.js?v=0.06.5"></script>
+  <script src="app.js?v=0.06.5"></script>
+  <script src="accounts.js?v=0.06.5"></script>
+  <script src="vendor/qrcode.js?v=0.06.5"></script>
+  <script src="settings.js?v=0.06.5"></script>
+  <script src="legal.js?v=0.06.5"></script>
+  <script src="display.js?v=0.06.5"></script>
+  <script src="campaigns.js?v=0.06.5"></script>
+  <script src="favorites.js?v=0.06.5"></script>
 </body>
 </html>
