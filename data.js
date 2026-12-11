@@ -80,6 +80,9 @@ const INFO = {
   stages: "Draft → Ready for review (a preview you can share with your team) → Scheduled → Live. Scheduling is the default so you get one more chance to catch mistakes; you can still publish now.",
   rank: "Rank shows a creator's track record here. Every gate must be met: XP, quests completed, satisfaction score (average of the last 50 ratings × 20), on-time rate, and quests done at the tier below. Placement lets established creators start at Novice or Journeyman after a data check.",
   businesses: "How many different businesses you've completed quests for at the tier you work at. The number needed grows with how many businesses are posting at your tier near you, so a quiet area never blocks you unfairly. It stops one friendly business from inflating anyone's rank.",
+  hashtags: "Choose the hashtags you need, let the creator pick their own, or both. Write them with or without #, separated by spaces or commas. The #ad or Paid Partnership label is always required on top of these.",
+  tagbiz: "Whether the creator must tag or @mention your business account in the post. Add the handle so creators get it right.",
+  templates: "Save any quest as a template to reuse it. A template keeps the requirements, deliverables, checklist, tags, pay and terms. Dates are cleared, and the fields that usually change are highlighted so you check them before posting.",
   satisfaction: "Average of your last 50 ratings (or all, if fewer) × 20. A 4.5-star average is 90. Ratings under dispute don't count until resolved. It's a gate for ranking up, separate from XP."
 };
 
@@ -121,6 +124,7 @@ const QUESTS = [
     usage: "repost90", liveDays: 90, ongoing: false, revisions: 2, deadline: { type: "days", days: 21 }, slots: 3, applicants: 7,
     pay: { model: "both", base: 300, bonus: { kind: "Wine club sign-ups (unique code)", perUnit: 25, cap: 250 } },
     loot: { item: "Private tasting for two + cave tour", value: 120 }, customTerms: "Visits by appointment Thursday–Sunday, 11am–4pm. Please book through the quest workroom.",
+    tags: { hashtagMode: "both", hashtags: ["#BrambleguardCellars", "#SonomaValley"], tagBusiness: true, handle: "@brambleguardcellars" },
     qa: [{ by: "Theo Park", q: "Is a weekday visit OK if I shoot the cave in the afternoon?", a: "Yes, Thursday or Friday afternoons are quietest." }] },
 
   { id: "q2", businessId: "b2", status: "live", hoursAgo: 30, title: "Sunset Terrace Story", category: "wine", alcohol: true,
@@ -252,3 +256,56 @@ const DEMO_LOGINS = {
 const US_STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
 /* A tiny local stand-in for a breached-password check (the real app checks a large list). */
 const COMMON_PASSWORDS = ["password", "123456", "12345678", "123456789", "qwerty", "iloveyou", "letmein", "welcome", "admin", "abc123", "football", "monkey", "dragon", "sunshine", "princess", "passw0rd", "password1", "password123", "qwertyuiop", "1234567890", "111111111111111", "aaaaaaaaaaaaaaa", "guildpost"];
+
+/* ---------- Achievements and badges (v0.06) ----------
+   An achievement is what you do; its badge is the mark that shows on your profile.
+   status "demo" = already shown on profiles in this demo; "proposed" = a proposal
+   for Joon to approve, change or drop. Names, thresholds and art are all open.
+   Design rules proposed with it: badges never expire and are never taken away
+   (except for fraud), no streaks, nothing for money spent, and every badge
+   tells the other side something useful about reliability or fit. */
+const BADGE_CATALOG = [
+  { group: "Getting verified", who: "Adventurer", items: [
+    { icon: "★", name: "Getting started", how: "Verify your ID and connect a social account.", status: "demo" },
+    { icon: "✓", name: "Socials verified", how: "Prove you own at least one TikTok, Instagram or YouTube account.", status: "demo" },
+    { icon: "ID", name: "ID verified", how: "Pass the government ID check (Stripe Identity in the real app).", status: "demo" },
+    { icon: "21", name: "21+ verified", how: "ID check confirms you're 21 or older. Unlocks alcohol quests.", status: "demo" }
+  ] },
+  { group: "Quest milestones", who: "Adventurer", items: [
+    { icon: "1", name: "First quest", how: "Complete your first quest.", status: "demo" },
+    { icon: "10", name: "Reliable", how: "10 quests delivered on time.", status: "demo" },
+    { icon: "50", name: "Dependable", how: "50 quests delivered on time.", status: "demo" },
+    { icon: "100", name: "Steadfast", how: "100 quests delivered on time.", status: "demo" }
+  ] },
+  { group: "Ranks", who: "Adventurer", items: [
+    { icon: "⇧", name: "Placed: Novice or Journeyman", how: "Start above Recruit after the placement check. Provisional until your first 5 quests are on time with 4★+.", status: "demo" },
+    { icon: "C", name: "Novice", how: "Reach the Novice rank. One badge per rank, D to S, kept for good: probation never removes it.", status: "proposed" },
+    { icon: "S+", name: "Invited to S+", how: "Receive your first invite-only S+ quest.", status: "proposed" }
+  ] },
+  { group: "Quality", who: "Adventurer", items: [
+    { icon: "✎", name: "Clean first draft", how: "10 drafts approved with no revision requested.", status: "proposed" },
+    { icon: "5★", name: "Five-star work", how: "10 five-star ratings.", status: "proposed" },
+    { icon: "↻", name: "Rehired", how: "Hired again by the same business 3 times. The strongest signal a business can give.", status: "proposed" }
+  ] },
+  { group: "Specialties (pilot region)", who: "Adventurer", items: [
+    { icon: "🍷", name: "Cellar hand", how: "5 approved wine or tasting-room quests.", status: "proposed" },
+    { icon: "🍽", name: "Table scout", how: "5 approved food and restaurant quests.", status: "proposed" },
+    { icon: "🛏", name: "Innkeeper's friend", how: "5 approved stays quests.", status: "proposed" },
+    { icon: "⛰", name: "Trailblazer", how: "5 approved experiences or outdoors quests.", status: "proposed" },
+    { icon: "≋", name: "Range", how: "Approved quests on 2 or more platforms.", status: "proposed" },
+    { icon: "⌖", name: "Local regular", how: "Quests for 5 different businesses in one county.", status: "proposed" }
+  ] },
+  { group: "Merchants", who: "Merchant", items: [
+    { icon: "✓", name: "Verified business", how: "Business registration and owner ID checked (shown as pills in this demo).", status: "demo" },
+    { icon: "ABC", name: "ABC licensed", how: "California ABC license checked. Needed for alcohol quests.", status: "demo" },
+    { icon: "⏱", name: "Quick reviewer", how: "Reviews drafts within 48 hours on 9 of the last 10 quests.", status: "proposed" },
+    { icon: "⚖", name: "Fair pay", how: "10+ quests, all at or above the tier's example pay floor.", status: "proposed" },
+    { icon: "✍", name: "Clear briefs", how: "Creators rate the brief 4.5★+ on average (needs a short brief rating after each quest).", status: "proposed" },
+    { icon: "↻", name: "Repeat partner", how: "Rehired 5 different creators.", status: "proposed" },
+    { icon: "↗", name: "Rising-talent friend", how: "5 quests open to rising talent.", status: "proposed" }
+  ] },
+  { group: "Founders (pilot only)", who: "Both", items: [
+    { icon: "⚜", name: "Founding Merchant", how: "One of the first businesses in Napa, Sonoma or Solano to post a quest.", status: "proposed" },
+    { icon: "⚜", name: "Founding Adventurer", how: "One of the first creators to complete a quest during the pilot.", status: "proposed" }
+  ] }
+];
