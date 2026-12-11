@@ -89,7 +89,13 @@ const FAB_ICONS = {
   a11y: `<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2" fill="currentColor"/><path d="M4 8.5c2.6.8 5.3 1.2 8 1.2s5.4-.4 8-1.2M12 9.7v4.6m0 0-3.2 6.2M12 14.3l3.2 6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
   top: `<svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 };
-const ARROW = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d === "up" ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ARROW_PATHS = { up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6" };
+/* The settings lists read in screen order, like the preview: top to bottom for bottom corners,
+   left to right for top corners (Joon, v0.06.4). The saved list runs nearest-the-corner first,
+   so bottom corners and top right are shown reversed. */
+const FLIPPED = { tl: false, tr: true, bl: true, br: true };
+const screenOrder = c => { const l = display.layout[c].filter(fabVisible); return FLIPPED[c] ? l.reverse() : l; };
+const ARROW = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ARROW_PATHS[d]}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function secDisplay() {
   const themeOpt = (k, label, note) => `
     <label class="theme-opt">
@@ -99,16 +105,19 @@ function secDisplay() {
     </label>`;
   const ico = k => `<span class="slot-ico ico-${k}" aria-hidden="true">${FAB_ICONS[k]}</span>`;
   const cornerCard = c => {
-    const list = display.layout[c].filter(fabVisible);
+    const list = screenOrder(c);
     const others = Object.keys(FABS).filter(k => fabVisible(k) && !list.includes(k));
+    // Arrows move a button one place on screen: up/down in bottom corners, left/right in top ones.
+    const [back, fwd] = c[0] === "b" ? ["up", "down"] : ["left", "right"];
+    const dir = v => FLIPPED[c] ? -v : v; // screen step -> step in the saved, corner-first list
     return `
     <section class="corner-card corner-${c}" aria-labelledby="cc-${c}">
       <h3 id="cc-${c}">${CORNERS[c]}</h3>
-      ${list.length ? `<ol class="corner-list">${list.map((k, i) => `
+      ${list.length ? `<ol class="corner-list ${c[0] === "t" ? "is-row" : ""}">${list.map((k, i) => `
         <li>${ico(k)}<span class="cl-name">${FABS[k].label}</span>
           <span class="cl-tools">
-            <button type="button" class="cl-btn" data-nudge="${k}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="Move ${FABS[k].label} up the list, nearer the corner" title="Nearer the corner">${ARROW("up")}</button>
-            <button type="button" class="cl-btn" data-nudge="${k}" data-dir="1" ${i === list.length - 1 ? "disabled" : ""} aria-label="Move ${FABS[k].label} down the list, farther from the corner" title="Farther from the corner">${ARROW("down")}</button>
+            <button type="button" class="cl-btn" data-nudge="${k}" data-dir="${dir(-1)}" ${i === 0 ? "disabled" : ""} aria-label="Move ${FABS[k].label} ${back}" title="Move ${back}">${ARROW(back)}</button>
+            <button type="button" class="cl-btn" data-nudge="${k}" data-dir="${dir(1)}" ${i === list.length - 1 ? "disabled" : ""} aria-label="Move ${FABS[k].label} ${fwd}" title="Move ${fwd}">${ARROW(fwd)}</button>
             <select class="cl-move" data-move="${k}" aria-label="Move ${FABS[k].label} to another corner">
               <option value="">Move to…</option>
               ${Object.keys(CORNERS).filter(x => x !== c).map(x => `<option value="${x}">${CORNERS[x]}</option>`).join("")}
@@ -122,7 +131,7 @@ function secDisplay() {
     </section>`;
   };
   const slot = c => {
-    const list = display.layout[c].filter(fabVisible);
+    const list = screenOrder(c);
     return `<span class="slot slot-${c} ${list.length ? "filled" : ""}">${list.map(ico).join("")}</span>`;
   };
   return `
@@ -137,7 +146,7 @@ function secDisplay() {
   </div>
   <div class="card">
     <h2>Button positions</h2>
-    <p>On phones and small screens, choose what goes in each corner. Add any button to any corner, stack as many as you like, and use the arrows to set the order. The first button in each list sits right in the corner.</p>
+    <p>On phones and small screens, choose what goes in each corner. Add any button to any corner, stack as many as you like, and use the arrows to set the order. Each list matches the screen: top to bottom in the bottom corners, left to right in the top corners.</p>
     <div class="layout-editor">
       <div class="phone-mock" aria-hidden="true">
         <div class="phone-bar"><span class="logo-seal small">${sealSVG(16, true)}</span> GuildPost</div>
