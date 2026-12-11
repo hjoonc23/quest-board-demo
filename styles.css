@@ -774,6 +774,9 @@ body.is-user .user-only { display: inline-grid !important; }
 .menu-top[aria-expanded="true"] .bars i:nth-child(1) { top: calc(50% - 1px); transform: rotate(45deg); }
 .menu-top[aria-expanded="true"] .bars i:nth-child(2) { opacity: 0; }
 .menu-top[aria-expanded="true"] .bars i:nth-child(3) { top: calc(50% - 1px); transform: rotate(-45deg); }
+.menu-top::after { content: attr(data-tip); position: absolute; top: calc(100% + .5rem); left: 50%; transform: translate(-50%, -4px); background: var(--ink-fill); color: #fff; font: 500 .8rem var(--sans); white-space: nowrap; padding: .35rem .6rem; border-radius: .4rem; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 2; }
+.menu-top:hover::after, .menu-top:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.menu-top[aria-expanded="true"]::after { opacity: 0 !important; } /* the open menu replaces the label */
 .profile-btn { position: relative; transition: transform .15s; }
 .profile-btn:hover, .profile-btn:focus-visible { transform: scale(1.08); }
 .profile-btn::after { content: attr(data-tip); position: absolute; top: calc(100% + .5rem); left: 50%; transform: translate(-50%, -4px); background: var(--ink-fill); color: #fff; font: 500 .8rem var(--sans); white-space: nowrap; padding: .35rem .6rem; border-radius: .4rem; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 2; }
