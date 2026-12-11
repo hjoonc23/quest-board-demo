@@ -1333,6 +1333,7 @@ function fillViewAs() {
   if (!isGuest()) status += `<a class="menu-settings" href="#/settings">Settings</a><button type="button" class="linkbtn menu-signout" data-signout>Sign out</button>`;
   $$(".profile-face").forEach(el => { el.innerHTML = face; });
   $$(".profile-btn, .fab-profile").forEach(a => a.setAttribute("aria-label", isGuest() ? "Sign in" : "My profile"));
+  $$(".profile-btn").forEach(a => { a.dataset.tip = isGuest() ? "Sign in" : "Profile"; });
   $("#menuStatus").innerHTML = status;
   document.body.classList.toggle("is-biz", isBiz());
   document.body.classList.toggle("is-guest", isGuest());

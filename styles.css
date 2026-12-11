@@ -762,9 +762,11 @@ body.is-user .user-only { display: inline-grid !important; }
    ============================================================ */
 
 /* ---- Desktop: the three-line menu button replaces the nav links ---- */
-/* A wine pill with three lines and the word "Menu": easy to spot, same height as the profile button. */
-.menu-top { display: inline-flex; align-items: center; gap: .55rem; height: 2.5rem; padding: 0 1rem 0 .85rem; border-radius: 999px; border: 0; background: var(--wine-fill); color: #fff; font: 600 .9rem var(--sans); letter-spacing: .01em; cursor: pointer; box-shadow: var(--shadow); transition: background .15s, box-shadow .15s; }
-.menu-top:hover, .menu-top[aria-expanded="true"] { background: var(--wine-2); box-shadow: 0 0 0 3px rgba(201,154,46,.35), var(--shadow); }
+/* Top-right buttons (v0.06.2): plan a quest, profile and menu all behave alike. Same 2.5rem circle,
+   grow a little on hover, and drop something down from underneath: a label for + and profile,
+   the whole menu for the menu button. */
+.menu-top { position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border-radius: 50%; border: 0; background: var(--wine-fill); color: #fff; cursor: pointer; box-shadow: var(--shadow); transition: transform .15s, background .15s; }
+.menu-top:hover, .menu-top[aria-expanded="true"] { transform: scale(1.08); background: var(--wine-2); color: #fff; }
 .theme-dark .menu-top:hover, .theme-dark .menu-top[aria-expanded="true"] { background: #93305a; }
 .menu-top .bars { width: 1.05rem; height: .8rem; }
 .menu-top .bars i { height: 2px; }
@@ -772,12 +774,19 @@ body.is-user .user-only { display: inline-grid !important; }
 .menu-top[aria-expanded="true"] .bars i:nth-child(1) { top: calc(50% - 1px); transform: rotate(45deg); }
 .menu-top[aria-expanded="true"] .bars i:nth-child(2) { opacity: 0; }
 .menu-top[aria-expanded="true"] .bars i:nth-child(3) { top: calc(50% - 1px); transform: rotate(-45deg); }
+.profile-btn { position: relative; transition: transform .15s; }
+.profile-btn:hover, .profile-btn:focus-visible { transform: scale(1.08); }
+.profile-btn::after { content: attr(data-tip); position: absolute; top: calc(100% + .5rem); left: 50%; transform: translate(-50%, -4px); background: var(--ink-fill); color: #fff; font: 500 .8rem var(--sans); white-space: nowrap; padding: .35rem .6rem; border-radius: .4rem; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 2; }
+.profile-btn:hover::after, .profile-btn:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+/* While the menu is open, the profile label stays hidden so the two don't overlap. */
+body.menu-open .profile-btn::after { opacity: 0 !important; }
+@keyframes drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 body.is-user .menu-panel a.user-only { display: flex !important; }
 .menu-panel a.menu-fav::before, .menu-panel a.menu-display::before { display: inline-grid; place-items: center; width: 1.5rem; margin-right: .5rem; color: var(--wine); }
 .menu-panel a.menu-fav::before { content: "♥"; }
 .menu-panel a.menu-display::before { content: "◐"; }
 @media (min-width: 861px) {
-  .menu-panel[data-mode="top"] { top: var(--menu-top, 5rem); right: var(--menu-right, 1.25rem); bottom: auto; left: auto; width: 18rem; max-height: calc(100dvh - var(--menu-top, 5rem) - 1rem); border-radius: 1.1rem .4rem 1.1rem 1.1rem; transform-origin: top right; }
+  .menu-panel[data-mode="top"] { top: var(--menu-top, 5rem); right: var(--menu-right, 1.25rem); bottom: auto; left: auto; width: 18rem; max-height: calc(100dvh - var(--menu-top, 5rem) - 1rem); border-radius: 1.1rem .4rem 1.1rem 1.1rem; transform-origin: top right; animation: drop .15s ease-out; }
   .menu-panel[data-mode="top"] .menu-viewas { display: none; } /* the top bar already has it */
   body.menu-open::before { display: none; } /* no dimming for a hover menu */
 }
