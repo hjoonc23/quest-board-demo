@@ -1,0 +1,91 @@
+# Free checks on every pull request: accessibility, rendered HTML, JavaScript errors,
+# matching ?v= versions, and phone/desktop screenshots. Only problems that the pull
+# request adds (compared with main) fail the check. See .github/qa/README.md.
+name: Demo QA
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write   # to post the results comment
+
+concurrency:
+  group: qa-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out this pull request
+        uses: actions/checkout@v5
+        with:
+          path: pr
+          persist-credentials: false
+
+      - name: Check out main, to compare against
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install the checkers
+        working-directory: pr/.github/qa
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Check main (baseline)
+        if: github.event_name == 'pull_request'
+        working-directory: base
+        env:
+          NODE_PATH: ${{ github.workspace }}/pr/.github/qa/node_modules
+        # Uses this pull request's check script, so both sides get the same rules.
+        run: node ../pr/.github/qa/check.js || true
+
+      - name: Check this pull request
+        id: check
+        working-directory: pr
+        env:
+          NODE_PATH: ${{ github.workspace }}/pr/.github/qa/node_modules
+        run: node .github/qa/check.js --baseline ../base/qa-results/report.json
+
+      - name: Add the report to the run summary
+        if: always()
+        run: cat pr/qa-results/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-results
+          path: pr/qa-results
+          retention-days: 14
+
+      - name: Post or update the results comment
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let body;
+            try { body = fs.readFileSync('pr/qa-results/report.md', 'utf8'); }
+            catch { body = '## ⚠️ Demo QA could not finish. Open the run for details.'; }
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            body = '<!-- demo-qa -->\n' + body + `\n[Open this run](${runUrl})\n`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const mine = comments.find(c => c.user.type === 'Bot' && c.body.startsWith('<!-- demo-qa -->'));
+            if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
