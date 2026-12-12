@@ -4,7 +4,7 @@ Branch: claude/nav-tiers-settings @ 2201573 (this file is committed on top)
 Status: In Progress (PR open, waiting on Joon)
 
 ## Start here
-Ask Joon the two open questions below (hyphen, then merge). If he says merge: remove HANDOFF.md from
+Hyphen is decided and committed. Ask Joon whether to merge. If he says merge: remove HANDOFF.md from
 this branch first (`git rm HANDOFF.md`, commit, push), wait for the `qa` check, then merge
 hjoonc23/quest-board-demo#17 with `gh api -X PUT repos/hjoonc23/quest-board-demo/pulls/17/merge -f merge_method=merge`.
 Then give Joon the Directory UX thoughts (see Not done 3).
@@ -33,9 +33,8 @@ visibility question is decided so it can be built in its own PR.
 - v0.07.4 bump (all `?v=`, banner, title, footer), README "What's new in v0.07.4", CLAUDE.md decisions.
 
 ## Not done (in order)
-1. Hyphen question (Joon hasn't answered): if yes, hyphenate where "[letter] Tier" comes before a noun
-   ("A-Tier quests": Quest Board filter options, Plan a quest tier picker, rank gate text, Reports filter);
-   standalone uses ("Clearance: B Tier", badges, "A Tier is above your rank") stay open.
+1. (Done) Hyphen: Joon chose screens stay "A Tier" everywhere; Guide/docs hyphenate before a noun. Four Guide
+   strings changed in `app.js` (rank needs, business gate, worked table, XP calculator "X-Tier count").
 2. Merge PR #17 only with Joon's explicit OK (remove HANDOFF.md first).
 3. Directory: Joon likes one "Directory" menu item (Creators + Businesses tabs) replacing "Creators", and asked
    for Claude's UX view on whether both sides should see who else is on the platform. Not given yet. Points to
@@ -45,7 +44,7 @@ visibility question is decided so it can be built in its own PR.
    businesses list page yet; needs one. Build in its own PR after Joon decides.
 
 ## Decisions (this task only)
-- Joon: "[letter] Tier" for every tier.
+- Joon: "[letter] Tier" for every tier. Screens never hyphenate; Guide and docs hyphenate before a noun.
 - Joon: "Clearance" in practice (screen labels), "quest clearance" in docs, descriptions, info text and Guide.
 - Joon: icons on every menu item; Reports after Plan a quest (merchants) / after Favorites (creators).
 - Joon: Dashboard's Customize links to Settings > Display.
@@ -78,7 +77,6 @@ visibility question is decided so it can be built in its own PR.
 - Live site after merge (justinchun.me is blocked from these sessions).
 
 ## Open questions for Joon
-- Hyphenate "[letter] Tier" before a noun ("A-Tier quests")?
 - OK to merge PR #17?
 - Directory: who should see whom (after Claude gives the UX view)?
 - Journeyman: Joon asked earlier if it was removed; every record keeps it. Left as is; he may have a decision log.

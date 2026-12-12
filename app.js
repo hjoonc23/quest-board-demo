@@ -1167,7 +1167,7 @@ function pageGuide() {
       <h2>How ranks, tiers and XP work</h2>
       <div class="rank-table">
         ${RANKS.map(r => `<div class="rank-row">${rankEmblem(r.id, 40)}<div><b>${r.name}</b> · Quest clearance: ${r.tier} Tier<p class="small">${esc(r.desc)}</p>
-          <p class="small muted">${r.quests ? `Needs ${r.quests} quests, ${r.xp.toLocaleString()} XP, satisfaction ${r.sat}+, on time ${r.onTime}%+, and ${r.below.n}+ ${r.below.tier} Tier quests.` : "Everyone starts here, unless placed higher."}</p></div></div>`).join("")}
+          <p class="small muted">${r.quests ? `Needs ${r.quests} quests, ${r.xp.toLocaleString()} XP, satisfaction ${r.sat}+, on time ${r.onTime}%+, and ${r.below.n}+ ${r.below.tier}-Tier quests.` : "Everyone starts here, unless placed higher."}</p></div></div>`).join("")}
       </div>
       <h3>Which quests you can take</h3>
       <ul>
@@ -1207,7 +1207,7 @@ function pageGuide() {
         <li><b>Different businesses</b> stops one friendly business from inflating someone's rank. It scales with how many businesses are posting near you, so a quiet area doesn't hold you back.</li>
       </ul>
       <h3>Different businesses, scaled to availability</h3>
-      <p>Counted at the tier you work at: to become a Captain, it's different businesses you've done B Tier quests for. Needed = the smaller of the target and half the businesses available, but at least ${BUSINESS_GATE.floor} (or all of them, if fewer than ${BUSINESS_GATE.floor} are available). "Available" means verified businesses near you that posted quests at the tier you work at in the last ${BUSINESS_GATE.windowMonths} months.</p>
+      <p>Counted at the tier you work at: to become a Captain, it's different businesses you've done B-Tier quests for. Needed = the smaller of the target and half the businesses available, but at least ${BUSINESS_GATE.floor} (or all of them, if fewer than ${BUSINESS_GATE.floor} are available). "Available" means verified businesses near you that posted quests at the tier you work at in the last ${BUSINESS_GATE.windowMonths} months.</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Different businesses table (scrolls sideways)"><table class="xp-table">
         <thead><tr><th scope="col">Rank</th><th scope="col">Target</th><th scope="col">Businesses available (sample)</th><th scope="col">Needed now</th><th scope="col">In a quiet area (3 available)</th></tr></thead>
         <tbody>${RANKS.slice(1).map(r => `<tr><td>${r.name}</td><td>${BUSINESS_GATE.targets[r.id]}</td><td>${DEMO_AVAILABILITY[r.below.tier]} at ${r.below.tier} Tier</td><td>${businessesNeeded(r)}</td><td>${businessesNeeded(r, 3)}</td></tr>`).join("")}</tbody>
@@ -1219,7 +1219,7 @@ function pageGuide() {
         <tbody>
           <tr><td>Excellent: 70% 5★, 30% 4★ (4.7★), always on time</td><td>25</td><td>50</td><td>100</td><td>Blocked (needs 4.75★)</td></tr>
           <tr><td>Solid: 30% 5★, 70% 4★ (4.3★)</td><td>25</td><td>50</td><td>Blocked (needs 4.5★)</td><td>—</td></tr>
-          <tr><td>Solid, but 30% step-downs after Recruit</td><td>25</td><td>54 (C Tier count decides)</td><td>Blocked</td><td>—</td></tr>
+          <tr><td>Solid, but 30% step-downs after Recruit</td><td>25</td><td>54 (C-Tier count decides)</td><td>Blocked</td><td>—</td></tr>
           <tr><td>Average: 80% 4★, 20% 3★ (3.8★)</td><td>28 (XP decides)</td><td>Blocked (needs 4.25★)</td><td>—</td><td>—</td></tr>
           <tr><td>Top: 80% 5★, 20% 4★ (4.8★), always on time</td><td>25</td><td>50</td><td>100</td><td>300</td></tr>
         </tbody>
@@ -1310,7 +1310,7 @@ function bindXpCalc() {
         n++; k++; xp += per;
       }
       if (xp - per < r.xp && n > r.quests) binding = "XP";
-      if ((n - homeStart - 1) * (1 - sdHere) < r.below.n && n > r.quests && binding !== "XP") binding = `${home} Tier count`;
+      if ((n - homeStart - 1) * (1 - sdHere) < r.below.n && n > r.quests && binding !== "XP") binding = `${home}-Tier count`;
       const weeks = n / pace;
       rows.push(`<tr><td>${r.name}</td><td>${n}</td><td>${binding}</td><td>${weeks < 104 ? Math.round(weeks / 4.35) + " months" : (weeks / 52).toFixed(1) + " years"}</td></tr>`);
     }

@@ -93,7 +93,8 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
     signed from the GuildPost balance's side, "Advertising & marketing" as the suggested category,
     businesses only for now.
   - **Tier wording** (Joon, 2026-12-13): the letter comes first for every tier, "B Tier", "S Tier", everywhere.
-    Hyphenating it before a noun ("A-Tier quests") was suggested by Claude; not yet decided.
+    Hyphen (Joon, 2026-12-13): screens stay "A Tier" everywhere for a consistent look; docs and the Guide use
+    proper grammar, so "A-Tier quests" when the tier comes before a noun ("Clearance: B Tier" stays open).
   - **Quest clearance** (Joon, 2026-12-13): replaces "home tier". Each rank has a quest clearance, the
     tier it's cleared for (Recruit D ... Elite S). In practice (screen labels) it's "Clearance: B Tier"; docs,
     descriptions, info text and the Guide name it "quest clearance". Internal code still calls it `home`.
