@@ -519,7 +519,7 @@ function bizDashboard(b, params) {
   };
   const perPiece = list => { const c = list.reduce((s, x) => s + x.cash, 0), n = list.reduce((s, x) => s + x.pieces, 0); return n ? Math.round(c / n) : null; };
   const costRows = costFor(rg), cpp = perPiece(costRows), cppPrev = cmp ? perPiece(costFor(cmp)) : null;
-  const tabs = dashTabs(params, [{ key: "spend", label: "Spend", filters: true }, { key: "held", label: "Funds held" }, { key: "cost", label: "Cost per quest", filters: true }]);
+  const tabs = dashTabs(params, [{ key: "spend", label: "Spend", filters: true }, { key: "held", label: "Funds held" }, { key: "cost", label: "Cost", filters: true }]);
 
   return `
   <div class="wrap page dash">
@@ -531,7 +531,7 @@ function bizDashboard(b, params) {
     </div>
     ${dashNote}
     ${tabs.nav}
-    ${filterRow(st, "the Spend and Cost per quest tabs", tabs.filtersOn)}
+    ${filterRow(st, "the Spend and Cost tabs", tabs.filtersOn)}
 
     <section ${tabs.panel("spend")}>
       <div class="dash-head"><h2 id="h-spend">Spend summary</h2></div>
