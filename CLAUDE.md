@@ -116,9 +116,18 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
     (creators, other businesses) can find it. Guests: no directory. Claude's choices, not confirmed: the two
     "who can find you" boxes double as the listing switch (no separate on/off); town is a third opt-in; the
     switches live in Settings > Privacy & data; business cards aren't links for other businesses.
-  - **Guests see no quests** (Joon, 2026-12-13; not built yet): "join to play". The Quest Board and quest
-    pages need sign-in. Proposed, not decided: an "Active quests" row in the Directory grid letting a business
-    hide its live quests from other businesses (creators always see them); per-quest invite-only for any tier.
+  - **Guests see no quests** (Joon, 2026-12-13; built in v0.07.5): "join to play". The Quest Board and quest
+    pages need sign-in; business profiles hide open quests from guests.
+  - **ID before quest details** (Joon, 2026-12-13; built in v0.07.5): creators without a verified ID see only title,
+    business, tier, category and town; pay, product credit and the full brief need a verified ID. Each quest
+    picks who sees the pay: every verified creator, or only creators who qualify (`payVisibility`). Terms (draft):
+    businesses may not create, hold or use creator accounts. Not doing for now: hiding quests a creator can't take
+    (seeing higher-tier pay motivates ranking up). For the real app: enforce on the server, plus view logs.
+  - **Directory settings grid** (Joon, 2026-12-13; built in v0.07.5): rows List my business, Category, Town,
+    Active quests; columns Creators, Other businesses; all off by default; details disabled until that column's
+    List is on; Active quests for creators is "Always shown"; live preview under the grid. Claude's choices, not
+    confirmed: other businesses see pay only on quests set to "every verified creator"; the homepage sample quest
+    card stays for guests. Proposed, not decided: per-quest invite-only for any tier.
   - Desktop top bar: +, profile and menu are matching circles that grow on hover with a
     drop-down label; menu is a wine circle whose lines turn into an X when opened.
 

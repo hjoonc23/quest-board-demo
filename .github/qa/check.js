@@ -22,11 +22,13 @@ const roles = {
   guest: { type: 'guest', id: '' },
   business: { type: 'business', id: 'b1' },
   creator: { type: 'creator', id: 'c1' },
+  unverified: { type: 'creator', id: 'c4' }, // ID not verified: quests show without pay or brief
 };
 const pages = {
   guest: ['', 'board', 'quest/q1', 'directory', 'signin', 'join', 'dashboard', 'reports'],
-  business: ['board', 'quest/q1', 'plan', 'business/b1', 'directory', 'directory/businesses', 'creator/c1', 'settings', 'settings/privacy', 'settings/display', 'favorites', 'dashboard', 'reports'],
-  creator: ['board', 'quest/q1', 'quest/q2', 'creator/c1', 'directory', 'directory/businesses', 'guide', 'settings', 'settings/privacy', 'workroom/q1/c1', 'dashboard', 'reports'],
+  business: ['board', 'quest/q1', 'plan', 'business/b1', 'business/b2', 'quest/q2', 'directory', 'directory/businesses', 'creator/c1', 'settings', 'settings/privacy', 'settings/display', 'favorites', 'dashboard', 'reports'],
+  creator: ['board', 'quest/q1', 'quest/q2', 'quest/q8', 'creator/c1', 'directory', 'directory/businesses', 'guide', 'settings', 'settings/privacy', 'workroom/q1/c1', 'dashboard', 'reports'],
+  unverified: ['board', 'quest/q1', 'creator/c4'],
 };
 const sizes = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 const themes = ['light', 'dark'];

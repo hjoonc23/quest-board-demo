@@ -11,11 +11,18 @@
    Choices are saved with the account's settings (qb_settings).
    ============================================================ */
 
-/* A person's Directory choices: their saved settings, or the sample defaults in data.js. */
+/* A person's Directory choices: their saved settings, or the sample defaults in data.js.
+   A detail (category, town, quests) only counts if the business is listed for that group. */
 function dirPrefs(key) {
   const type = key.split(":")[0];
-  return Object.assign({}, DIRECTORY_DEFAULTS[type], DIRECTORY_DEFAULTS.samples[key], (settingsAll[key] || {}).directory);
+  const p = Object.assign({}, DIRECTORY_DEFAULTS[type], DIRECTORY_DEFAULTS.samples[key], (settingsAll[key] || {}).directory);
+  if (type === "business") ["Creators", "Businesses"].forEach(g => {
+    if (!p[g.toLowerCase()]) ["category", "town", "quests"].forEach(d => { if (d + g in p) p[d + g] = false; });
+  });
+  return p;
 }
+/* "Creators" or "Businesses": which column of a business's choices applies to the viewer. */
+const viewerGroup = () => isBiz() ? "Businesses" : "Creators";
 const isMeKey = key => !isGuest() && key === `${viewAs.type}:${viewAs.id}`;
 /* Can the current viewer find this business in the Directory? */
 const bizListedForMe = b => {
@@ -78,10 +85,10 @@ function renderRosterGrid() {
 }
 
 /* ---------- Businesses tab ---------- */
-/* Only what the business chose to show: name always, category and town if it opted in. */
-function bizListing(b, link) {
-  const p = dirPrefs("business:" + b.id);
-  const details = [p.category ? CATEGORIES[b.category] || "" : "", p.town ? b.city : ""].filter(Boolean);
+/* Only what the business chose to show this group: name always, category and town if it opted in.
+   p can be passed in to draw a preview from unsaved choices. */
+function bizListing(b, link, group = viewerGroup(), p = dirPrefs("business:" + b.id)) {
+  const details = [p["category" + group] ? CATEGORIES[b.category] || "" : "", p["town" + group] ? b.city : ""].filter(Boolean);
   const inner = `${bizMark(b)}<div><h2 class="rc-title">${esc(b.name)}</h2>${details.length ? `<p class="muted small">${details.map(esc).join(" · ")}</p>` : ""}</div>`;
   return link ? `<a class="roster-card" href="#/business/${b.id}">${inner}</a>` : `<div class="roster-card static">${inner}</div>`;
 }
@@ -97,24 +104,44 @@ function businessesTab() {
     <div class="grid">${list.map(b => bizListing(b, !isBiz())).join("") || `<p class="muted">No businesses are listed yet.</p>`}</div>`;
 }
 
-/* ---------- Settings > Privacy & data: Directory card ---------- */
+/* ---------- Settings > Privacy & data: Directory card ----------
+   Businesses get a grid (Joon, 2026-12-13): rows are what's shown, columns are who sees it.
+   It's laid out like the Notifications table. Detail boxes stay disabled until "List my
+   business" is ticked in the same column. A live preview shows each group's view. */
+const DIR_ROWS = [
+  ["", "List my business", "Your name, in the Directory"],
+  ["category", "Category", ""],
+  ["town", "Town", ""],
+  ["quests", "Active quests", "Your live quests on the Quest Board and your profile"]
+];
+function dirPreviewHTML(p) {
+  const b = findBiz(viewAs.id);
+  const one = (g, title) => `<div><h3 class="small">${title}</h3>${p[g.toLowerCase()] ? bizListing(b, false, g, p) : `<p class="muted small">Not listed in the Directory.</p>`}
+    <p class="muted small">${g === "Creators" ? "Creators always see your live quests." : p.questsBusinesses ? "They can see your live quests." : "They can't see your quests."}</p></div>`;
+  return one("Creators", "How creators see you") + one("Businesses", "How other businesses see you");
+}
 function dirSettingsCard() {
   if (isGuest()) return "";
   const p = dirPrefs(meKey());
   const box = (name, label) => `<label class="inline"><input type="checkbox" name="${name}" ${p[name] ? "checked" : ""}> ${label}</label>`;
   if (isBiz()) {
     const b = findBiz(viewAs.id);
+    const detail = { category: CATEGORIES[b.category] || "", town: b.city || "" };
+    const cell = (row, g, label) => {
+      if (row === "quests" && g === "Creators") return `<td><span class="muted small">Always shown</span></td>`;
+      const name = row ? row + g : g.toLowerCase();
+      return `<td><input type="checkbox" name="${name}" aria-label="${esc(label)}: ${g === "Creators" ? "creators" : "other businesses"}" ${p[name] ? "checked" : ""} ${row && !p[g.toLowerCase()] ? "disabled" : ""}></td>`;
+    };
     return `<form class="card form" id="directory" tabindex="-1" novalidate>
-      <h2>Directory listing</h2>
+      <h2>Directory and visibility</h2>
       <p>Your business isn't in the Directory unless you choose it here. Creators still see your name on the quests you post.</p>
-      <fieldset class="field"><legend>Who can find you in the Directory</legend>
-        ${box("creators", "Creators")}${box("businesses", "Other businesses")}
-      </fieldset>
-      <fieldset class="field"><legend>What your listing shows</legend>
-        <p class="hint">Your business name always shows. Add more only if you want to.</p>
-        ${box("category", `Category <span class="muted">(${esc(CATEGORIES[b.category] || "")})</span>`)}${box("town", `Town <span class="muted">(${esc(b.city || "")})</span>`)}
-      </fieldset>
-      <p class="hint">Other businesses never see your activity, spend or quests through the Directory.</p>
+      <div class="table-wrap"><table class="xp-table notify-table dir-grid">
+        <caption class="sr">Who can see each part of your business</caption>
+        <thead><tr><th scope="col">What's shown</th><th scope="col">Creators</th><th scope="col">Other businesses</th></tr></thead>
+        <tbody>${DIR_ROWS.map(([row, label, hint]) => `<tr><th scope="row">${label}${row === "category" || row === "town" ? ` <span class="muted small">(${esc(detail[row])})</span>` : ""}${hint ? `<br><span class="muted small">${hint}</span>` : ""}</th>${cell(row, "Creators", label)}${cell(row, "Businesses", label)}</tr>`).join("")}</tbody>
+      </table></div>
+      <p class="hint">Tick "List my business" in a column to choose what else that group sees. Other businesses never see your spend, budgets or reports.</p>
+      <div class="dir-preview" id="dirPreview" aria-live="polite">${dirPreviewHTML(p)}</div>
       <button class="btn primary" type="submit">Save Directory settings</button>
     </form>`;
   }
@@ -129,10 +156,20 @@ function dirSettingsCard() {
 function bindDirSettings() {
   const f = $("#directory");
   if (!f) return;
+  const keys = Object.keys(DIRECTORY_DEFAULTS[viewAs.type]);
+  const read = () => Object.fromEntries(keys.map(k => [k, !!(f.elements[k] && f.elements[k].checked && !f.elements[k].disabled)]));
+  // Business grid: turning a column's "List my business" on or off enables or disables that column's details,
+  // and the preview redraws from the boxes as they are now (nothing is saved until Save).
+  if (isBiz()) f.addEventListener("change", () => {
+    ["Creators", "Businesses"].forEach(g => {
+      const on = f.elements[g.toLowerCase()].checked;
+      ["category", "town", "quests"].forEach(d => { if (f.elements[d + g]) f.elements[d + g].disabled = !on; });
+    });
+    $("#dirPreview").innerHTML = dirPreviewHTML(read());
+  });
   f.addEventListener("submit", e => {
     e.preventDefault();
-    const s = mine(), keys = Object.keys(DIRECTORY_DEFAULTS[viewAs.type]);
-    s.directory = Object.fromEntries(keys.map(k => [k, !!(f.elements[k] && f.elements[k].checked)]));
+    mine().directory = read();
     saveSettings(); toast("Directory settings saved");
   });
 }

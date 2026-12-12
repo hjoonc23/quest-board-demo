@@ -10,7 +10,7 @@
    "all": also demo activity. "none": nothing is stored.
    ============================================================ */
 const NECESSARY_KEYS = ["a11y", "viewas", "display"]; // sign-in state is strictly necessary; display = theme and button positions
-const DATA_VERSION = "v3";
+const DATA_VERSION = "v4"; // v4 (v0.07.5): quests gained payVisibility; Directory choices are per group
 let consent = (() => { try { return localStorage.getItem("qb_consent"); } catch (e) { return null; } })();
 const mem = {};
 const allowed = k => consent === "all" || (consent === "necessary" && NECESSARY_KEYS.includes(k));
@@ -255,6 +255,31 @@ function eligibility(c, q, ignoreTiming) {
   }
   return { checks, ok: checks.filter(x => !x.soft).every(x => x.pass), access: a };
 }
+/* Who sees what on a quest (Joon, 2026-12-13):
+   - Guests see no quests at all ("join to play").
+   - Creators see every live quest, but until their ID is verified only the title, business,
+     tier, category and town. Pay, product credit and the full brief need a verified ID.
+   - Each quest's business picks who sees the pay: every verified creator ("all"), or only
+     creators who qualify for it ("qualifying").
+   - Other businesses see a business's live quests only if it chose that in Settings >
+     Privacy & data (Directory grid, "Active quests" row). Proposed choice, not confirmed:
+     other businesses see the pay only on quests set to "all".
+   In the real app the server would enforce all of this; here it only changes what's drawn. */
+const idPending = () => { const c = me(); return !!c && c.idVerified !== true; };
+function seesQuest(q) {
+  if (isGuest()) return false;
+  if (!isBiz() || ownsQuest(q)) return true;
+  return !!dirPrefs("business:" + q.businessId).questsBusinesses;
+}
+const seesBrief = q => seesQuest(q) && !idPending();
+function seesPay(q) {
+  if (!seesBrief(q)) return false;
+  if (ownsQuest(q) || q.payVisibility !== "qualifying") return true;
+  const c = me();
+  return !!c && eligibility(c, q, true).ok;
+}
+/* Short line shown where the pay would be. */
+const payHiddenText = q => idPending() ? "Verify your ID to see the pay" : "Pay shown to creators who qualify";
 const everyone = () => CREATOR_POOL.concat(FEATURED_CREATORS.map(c => creator(c.id)));
 function qualified(q) {
   const out = { total: 0, home: 0, step: 0, stretch: 0 };
@@ -371,9 +396,10 @@ function questCard(q, static_) {
     <div class="qc-top"><span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+</span>` : ""}${status}<span class="qc-tier">${tierBadge(q.tier)}</span></div>
     <h2 class="qc-title">${esc(q.title)}</h2>
     <p class="muted small">${esc(b.name)}${b.city ? " · " + esc(b.city) : ""}</p>
-    <div class="qc-money"><span class="money">${headlinePay(q)}</span>${q.pay.bonus ? `<span class="pill">+ up to ${money(q.pay.bonus.cap)} bonus</span>` : ""}</div>
-    ${q.loot && q.loot.item ? `<p class="loot">${esc(q.loot.item)} <span class="muted">(${money(q.loot.value)} value)</span></p>` : ""}
-    <p class="qc-meta">${q.slots} slot${q.slots > 1 ? "s" : ""} · ${q.applicants || 0} applied · ${deadlineText(q)}</p>
+    ${static_ || seesPay(q) ? `<div class="qc-money"><span class="money">${headlinePay(q)}</span>${q.pay.bonus ? `<span class="pill">+ up to ${money(q.pay.bonus.cap)} bonus</span>` : ""}</div>
+    ${q.loot && q.loot.item ? `<p class="loot">${esc(q.loot.item)} <span class="muted">(${money(q.loot.value)} value)</span></p>` : ""}`
+      : `<p class="qc-locked">${payHiddenText(q)}</p>`}
+    ${static_ || seesBrief(q) ? `<p class="qc-meta">${q.slots} slot${q.slots > 1 ? "s" : ""} · ${q.applicants || 0} applied · ${deadlineText(q)}</p>` : ""}
   </${tag}>`;
 }
 function shareBlock(url, title) {
@@ -482,27 +508,35 @@ function boardList(params) {
   const cat = params.get("cat") || "all", tier = params.get("tier") || "all", plat = params.get("plat") || "all";
   const sort = params.get("sort") || "new", mine = params.get("mine") === "1";
   const c = me();
-  let list = liveQuests();
-  if (s) list = list.filter(q => [q.title, bizOf(q).name, bizOf(q).city, catLabel(q.category), q.deliverables.join(" ")].join(" ").toLowerCase().includes(s));
+  let list = liveQuests().filter(seesQuest);
+  // Deliverables are part of the brief, so they're only searched when the viewer can see them.
+  if (s) list = list.filter(q => [q.title, bizOf(q).name, bizOf(q).city, catLabel(q.category), seesBrief(q) ? q.deliverables.join(" ") : ""].join(" ").toLowerCase().includes(s));
   if (cat !== "all") list = list.filter(q => q.category === cat);
   if (tier !== "all") list = list.filter(q => q.tier === tier);
   if (plat !== "all") list = list.filter(q => q.platforms.some(p => p.p === plat));
   if (mine && c) list = list.filter(q => eligibility(c, q).ok);
   if (params.get("fav") && c) list = list.filter(q => isFav("business:" + q.businessId));
-  const pay = q => q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0);
+  // Quests whose pay the viewer can't see sort last, so the order doesn't give the pay away.
+  const pay = q => seesPay(q) ? q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0) : -1;
   const due = q => q.deadline.type === "days" ? q.deadline.days : Math.round((new Date(q.deadline.date) - Date.now()) / 864e5);
   list.sort(sort === "pay" ? (a, b) => pay(b) - pay(a) : sort === "deadline" ? (a, b) => due(a) - due(b) : (a, b) => a.hoursAgo - b.hoursAgo);
   return list;
 }
+/* Guests see no quests: a sign-in card instead of the Board or a quest page. */
+const questsSignIn = next => `<div class="wrap page narrow"><div class="card center"><h1>Quest Board</h1>
+  <p>Sign in to see open quests. Quests are only shown to GuildPost members.</p>
+  <a class="btn primary" href="#/signin?next=${encodeURIComponent(next)}">Sign in</a>
+  <p class="small"><a href="#/join/adventurer">New? Become an Adventurer</a> · <a href="#/join/merchant">Join as a business</a></p></div></div>`;
 function pageBoard(params) {
+  if (isGuest()) return questsSignIn("#/board");
   const c = me();
   const opts = (name, val, pairs) => `<select name="${name}" aria-label="${name}">${pairs.map(([v, l]) => `<option value="${v}" ${val === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
   const qualifying = c ? liveQuests().filter(q => eligibility(c, q).ok).length : 0;
   const st = c && standing(c);
   const greet = c
-    ? `<p class="greet">Welcome back, ${esc(c.name.split(" ")[0])}. As a ${st.rank.name}, your clearance is <b>${st.rank.tier} Tier</b>; <b>${qualifying}</b> open quest${qualifying === 1 ? "" : "s"} match you.</p>`
-    : isGuest() ? `<p class="greet">Browse open quests. <a href="#/signin?next=%23%2Fboard">Sign in</a> or <a href="#/join/adventurer">become an Adventurer</a> to see which ones you qualify for.</p>`
-    : `<p class="greet">This is what creators see. <a href="#/plan">Plan a quest</a> to add yours.</p>`;
+    ? `<p class="greet">Welcome back, ${esc(c.name.split(" ")[0])}. As a ${st.rank.name}, your clearance is <b>${st.rank.tier} Tier</b>; <b>${qualifying}</b> open quest${qualifying === 1 ? "" : "s"} match you.</p>
+      ${idPending() ? `<p class="notice-soft small">Verify your ID to see each quest's pay, product credit and full brief. <a href="#/creator/${c.id}#verify">Verify ID</a></p>` : ""}`
+    : `<p class="greet">Your quests, plus quests from businesses that chose to show theirs to other businesses. <a href="#/plan">Plan a quest</a> to add yours.</p>`;
   return `
   <div class="wrap page">
     <div class="page-head"><h1>Quest Board</h1>${greet}</div>
@@ -528,8 +562,9 @@ function renderBoardGrid() {
 
 /* ---------- Quest detail ---------- */
 function pageQuest(id) {
+  if (isGuest()) return questsSignIn("#/quest/" + id);
   const q = findQuest(id);
-  if (!q || (q.status !== "live" && !ownsQuest(q))) return notFound();
+  if (!q || (q.status !== "live" && !ownsQuest(q)) || !seesQuest(q)) return notFound();
   if (q.status !== "live") { location.replace("#/preview/" + id); return ""; }
   const b = bizOf(q);
   const c = me();
@@ -571,7 +606,7 @@ function pageQuest(id) {
   } else {
     const qa = qualified(q);
     side = `<div class="card"><h2>Who qualifies</h2><p class="big-number">${qa.total}<small> of ${poolSize()} demo creators</small></p>
-      ${isGuest() ? `<a class="btn primary block" href="#/signin?next=${encodeURIComponent("#/quest/" + q.id)}">Sign in to apply</a><p class="small center"><a href="#/join/adventurer">New? Become an Adventurer</a></p>` : ""}</div>`;
+      </div>`;
   }
   const canAsk = c && c.idVerified !== false && Object.keys(c.platforms).length;
   return `
@@ -582,7 +617,7 @@ function pageQuest(id) {
         <div class="qc-top">${tierBadge(q.tier, "lg")}<span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+ only</span>` : ""}${q.openToRising ? `<span class="pill">Open to rising talent</span>` : ""}<div class="push">${shareBlock(pageURL("#/quest/" + q.id), q.title + " on GuildPost")}</div></div>
         <h1 class="detail-title">${esc(q.title)}</h1>
         <p class="byline">${b.id ? `<a href="#/business/${b.id}">${esc(b.name)}</a>` : esc(b.name)}${b.city ? " · " + esc(b.city) : ""} ${(b.verified || []).length ? `<span class="pill ok">Verified business</span>` : ""} ${b.id ? favButton("business:" + b.id, true) : ""}</p>
-        ${questBody(q)}
+        ${seesBrief(q) ? questBody(q) : lockedBody(c)}
         ${c && !t && eligibility(c, q).ok ? `
         <div class="card sign-box" id="signBox" hidden>
           <h2>Agreement</h2>
@@ -590,14 +625,14 @@ function pageQuest(id) {
           <label class="inline-check"><input type="checkbox" id="agreeChk"> I've read and agree to the standard agreement and this quest's custom terms.</label>
           <button type="button" class="btn primary lg" data-apply="${q.id}" disabled id="applyBtn">Sign &amp; apply</button>
         </div>` : ""}
-        <div class="card" id="qa">
+        ${seesBrief(q) ? `<div class="card" id="qa">
           <h2>Questions &amp; answers</h2>
           <p class="muted small">Answers are public so every applicant gets the same information.</p>
           ${(q.qa || []).map((x, i) => `
             <div class="qa-item"><p><b>Q:</b> ${esc(x.q)} <span class="muted small">— ${esc(x.by)}</span></p>
             ${x.a ? `<p><b>A:</b> ${esc(x.a)}</p>` : ownsQuest(q) ? `<form class="qa-answer" data-answer="${i}"><input name="a" maxlength="500" placeholder="Write an answer…" required><button type="submit" class="btn small">Answer</button></form>` : `<p class="muted small">Awaiting answer</p>`}</div>`).join("") || `<p class="muted">No questions yet.</p>`}
-          ${canAsk ? `<form class="form" id="askForm"><label>Ask ${esc(b.name)} a question <textarea name="q" rows="2" data-max="500" required></textarea></label><button type="submit" class="btn small">Post question</button></form>` : c ? `<p class="muted small">Verify your ID to ask questions.</p>` : ""}
-        </div>
+          ${canAsk ? `<form class="form" id="askForm"><label>Ask ${esc(b.name)} a question <textarea name="q" rows="2" data-max="500" required></textarea></label><button type="submit" class="btn small">Post question</button></form>` : ""}
+        </div>` : ""}
       </div>
       <aside class="side" aria-label="Quest actions">${side}</aside>
     </div>
@@ -613,6 +648,11 @@ function tagsHTML(q) {
       <dt>Tag the business ${info("tagbiz")}</dt><dd>${t.tagBusiness ? `Yes: ${esc(t.handle)}` : "Not required"}</dd>
     </dl>`;
 }
+/* Shown instead of the brief to creators who haven't verified their ID. */
+const lockedBody = c => `<div class="card notice-soft"><h2>Verify your ID to see the details</h2>
+  <p>Pay, product credit, deliverables and terms are shown once your ID is verified. It's also needed to ask questions and take quests.</p>
+  ${c ? `<a class="btn primary" href="#/creator/${c.id}#verify">Verify ID</a>` : ""}
+  <p class="muted small">Demo: simulated. The real app uses Stripe Identity, so GuildPost never stores ID images.</p></div>`;
 function questBody(q) {
   return `
   <div class="card">
@@ -624,13 +664,15 @@ function questBody(q) {
   </div>
   <div class="card">
     <h2>Payment ${aka("Bounty")}</h2>
+    ${!seesPay(q) && seesQuest(q) ? `<p>${payHiddenText(q)}. ${isBiz() ? "This business shows the pay only to creators who qualify for the quest." : "You'll see it here if you qualify for this quest."}</p>` : `
     <dl class="facts">
       <dt>Pay model</dt><dd>${payModelLabel(q.pay.model)}</dd>
       <dt>Base payment</dt><dd>${q.pay.base ? money(q.pay.base) + " per creator" : "None (bonus only)"}</dd>
       ${q.pay.bonus ? `<dt>Performance bonus ${info("bonus")}</dt><dd>${money(q.pay.bonus.perUnit)} each for ${esc(q.pay.bonus.kind)}, up to ${money(q.pay.bonus.cap)}</dd>` : ""}
       ${q.loot && q.loot.item ? `<dt>Product or store credit ${aka("Loot")}</dt><dd>${esc(q.loot.item)} (retail value ${money(q.loot.value)}, taxable)</dd>` : ""}
       <dt>Held until approval</dt><dd>${money(fundFor(q))} for ${q.slots} slot${q.slots > 1 ? "s" : ""}</dd>
-    </dl>
+      ${ownsQuest(q) ? `<dt>Pay shown to</dt><dd>${PAY_VISIBILITY[q.payVisibility || "all"]}</dd>` : ""}
+    </dl>`}
   </div>
   <div class="card">
     <h2>Agreement terms</h2>
@@ -642,8 +684,8 @@ function questBody(q) {
       <dt>Kill fee ${info("killfee")}</dt><dd>30% of base payment; the creator keeps the content</dd>
       ${q.customTerms ? `<dt>Custom terms ${info("custom")}</dt><dd>${esc(q.customTerms)}</dd>` : ""}
     </dl>
-    <button type="button" class="linkbtn" data-toggle="#fullAgreement">Read the full agreement</button>
-    <div id="fullAgreement" hidden>${agreementHTML(q)}</div>
+    ${seesPay(q) ? `<button type="button" class="linkbtn" data-toggle="#fullAgreement">Read the full agreement</button>
+    <div id="fullAgreement" hidden>${agreementHTML(q)}</div>` : `<p class="muted small">The full agreement includes the pay, so it's shown with it.</p>`}
   </div>`;
 }
 
@@ -692,7 +734,7 @@ function pageCreator(id) {
           <h2>Verified accounts</h2>
           <ul class="accounts">
             ${Object.entries(c.platforms).map(([p, a]) => `<li><b>${PLATFORMS[p]}</b><span class="pill ok">Ownership verified</span><span>${fmt(a.followers)} followers</span><span class="muted">Engagement: ${ordinal(a.eng)} percentile for its size</span></li>`).join("")}
-            <li><b>Government ID</b>${c.idVerified ? `<span class="pill ok">Verified</span>` : isMe ? `<button type="button" class="btn small" data-verify-id>Verify ID</button><span class="muted small">Demo: simulated. The real app uses Stripe Identity, so GuildPost never stores ID images.</span>` : `<span class="pill no">Not verified</span>`}</li>
+            <li id="verify" tabindex="-1"><b>Government ID</b>${c.idVerified ? `<span class="pill ok">Verified</span>` : isMe ? `<button type="button" class="btn small" data-verify-id>Verify ID</button><span class="muted small">Demo: simulated. The real app uses Stripe Identity, so GuildPost never stores ID images.</span>` : `<span class="pill no">Not verified</span>`}</li>
           </ul>
           <p class="muted small">${c.age21 && c.idVerified ? "Age 21+ verified." : c.age21 ? "Age 21+ as entered at sign-up; confirmed when you verify your ID." : "Under 21: alcohol quests are hidden."}</p>
         </div>
@@ -746,7 +788,9 @@ function pageBusiness(id) {
       </div>
       ${templatesSection(id)}` : `
       <h2 class="section-title">Open quests</h2>
-      <div class="grid">${mine.filter(q => q.status === "live").map(q => questCard(q)).join("") || `<p class="muted">No open quests.</p>`}</div>`}
+      ${isGuest() ? `<p class="muted"><a href="#/signin?next=${encodeURIComponent("#/business/" + id)}">Sign in</a> to see open quests.</p>`
+        : isBiz() && !mine.some(seesQuest) ? `<p class="muted">This business shows its quests to creators only.</p>`
+        : `<div class="grid">${mine.filter(q => q.status === "live" && seesQuest(q)).map(q => questCard(q)).join("") || `<p class="muted">No open quests.</p>`}</div>`}`}
   </div>`;
 }
 
@@ -876,6 +920,9 @@ function pagePlan(params) {
           <div class="flabel"><label for="pf-lootItem">Product or store credit</label> ${info("loot")} <input id="pf-lootItem" name="lootItem" data-max="${LIMITS.lootItem}" value="${esc(v.loot.item || "")}"></div>
           <label>Retail value ($) <input type="number" inputmode="numeric" name="lootValue" value="${v.loot.value || 0}" min="0"></label>
         </div>
+        <fieldset class="field"><legend>Who sees the pay ${info("payvis")}</legend>
+          ${Object.entries(PAY_VISIBILITY).map(([k, l]) => `<label class="inline"><input type="radio" name="payVisibility" value="${k}" ${(v.payVisibility || "all") === k ? "checked" : ""}> ${l}</label>`).join("")}
+        </fieldset>
 
         <h2><span class="step">6</span> Quest tier ${info("tier")}</h2>
         <div class="suggest" id="tierSuggest"></div>
@@ -920,6 +967,7 @@ function readForm(form) {
       bonus: model === "deliverable" ? null : { kind: f.get("bonusKind") || "Results", perUnit: +f.get("perUnit") || 0, cap: +f.get("cap") || 0 }
     },
     loot: { item: String(f.get("lootItem") || "").trim(), value: +f.get("lootValue") || 0 },
+    payVisibility: f.get("payVisibility") === "qualifying" ? "qualifying" : "all",
     customTerms: String(f.get("customTerms") || "").trim(),
     tags: {
       hashtagMode: f.get("hashtagMode") || "creator",
@@ -1380,7 +1428,7 @@ function render(keepScroll) {
   });
   document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.07.5";
 
-  if (parts[0] === "board") { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
+  if (parts[0] === "board" && $("#boardGrid")) { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
   if (parts[0] === "plan" && isBiz() && $("#planForm")) bindPlanForm();
   if (parts[0] === "guide") bindXpCalc();
   if (window.afterRender) window.afterRender(parts, params);
