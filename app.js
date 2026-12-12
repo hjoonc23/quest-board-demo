@@ -750,43 +750,7 @@ function pageBusiness(id) {
   </div>`;
 }
 
-/* ---------- Creators roster with search and filters ---------- */
-function pageCreators(params) {
-  const opts = (name, val, pairs) => `<select name="${name}" aria-label="${name}">${pairs.map(([v, l]) => `<option value="${v}" ${val === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
-  return `
-  <div class="wrap page">
-    <div class="page-head"><h1>Creators</h1><p class="greet">Sample verified creators. In the full app, businesses see who qualifies for each quest.</p></div>
-    <form class="toolbar" id="rosterTools" role="search" onsubmit="return false">
-      <label class="search"><span class="sr">Search creators</span><input type="search" name="q" placeholder="Search names, handles, cities, niches…" value="${esc(params.get("q") || "")}" maxlength="80"></label>
-      ${opts("rank", params.get("rank") || "all", [["all", "All ranks"], ...RANKS.map(r => [r.id, r.name])])}
-      ${opts("plat", params.get("plat") || "all", [["all", "All platforms"], ...Object.entries(PLATFORMS)])}
-      ${opts("niche", params.get("niche") || "all", [["all", "All niches"], ...NICHES.map(n => [n, n])])}
-      ${opts("sort", params.get("sort") || "rank", [["rank", "Highest rank"], ["rating", "Best rated"], ["quests", "Most quests"]])}
-      ${isBiz() ? `<label class="inline-check"><input type="checkbox" name="fav" ${params.get("fav") ? "checked" : ""}> Favorites only</label>` : ""}
-    </form>
-    <p class="muted small" id="rosterCount"></p>
-    <div class="grid" id="rosterGrid"></div>
-  </div>`;
-}
-function renderRosterGrid() {
-  const p = new URLSearchParams(location.hash.split("?")[1] || "");
-  const s = (p.get("q") || "").toLowerCase().trim();
-  let list = FEATURED_CREATORS.map(x => creator(x.id));
-  if (s) list = list.filter(c => [c.name, c.handle, c.city, c.niches.join(" ")].join(" ").toLowerCase().includes(s));
-  if ((p.get("rank") || "all") !== "all") list = list.filter(c => standing(c).rank.id === p.get("rank"));
-  if ((p.get("plat") || "all") !== "all") list = list.filter(c => c.platforms[p.get("plat")]);
-  if ((p.get("niche") || "all") !== "all") list = list.filter(c => c.niches.includes(p.get("niche")));
-  if (p.get("fav") && isBiz()) list = list.filter(c => isFav("creator:" + c.id));
-  const sort = p.get("sort") || "rank";
-  list.sort(sort === "rating" ? (a, b) => b.rating - a.rating : sort === "quests" ? (a, b) => b.questsDone - a.questsDone : (a, b) => rankIdx(standing(b).rank.id) - rankIdx(standing(a).rank.id));
-  $("#rosterGrid").innerHTML = list.map(c => {
-    const st = standing(c);
-    return `<a class="roster-card" href="#/creator/${c.id}">${faceFor(c, 64)}
-      <div><h2 class="rc-title">${esc(c.name)}${isBiz() && isFav("creator:" + c.id) ? ` <span class="fav-mark" title="In your favorites">♥<span class="sr"> Favorite</span></span>` : ""}</h2><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
-      <p class="small fact-row"><span><b>${st.rank.name}</b> ·</span> <span>Clearance: ${st.rank.tier} Tier ·</span> <span>${c.questsDone} quests ·</span> <span>${c.rating.toFixed(1)}★</span></p></div></a>`;
-  }).join("") || `<p class="muted">No creators match.</p>`;
-  $("#rosterCount").textContent = `${list.length} creator${list.length === 1 ? "" : "s"}`;
-}
+/* The Creators list moved to directory.js (Directory, Creators tab). */
 
 /* ---------- Plan a quest (businesses only) ---------- */
 const LIMITS = { title: 70, line: 150, lines: 10, bonusKind: 80, lootItem: 80, other: 40, custom: 2000, reason: 200, hashtags: 200, handle: 60 };
@@ -1398,7 +1362,7 @@ function render(keepScroll) {
   if (parts[0] === "me") { location.replace(isGuest() ? "#/signin" : isBiz() ? `#/business/${viewAs.id}` : `#/creator/${viewAs.id}`); return; }
   const pages = {
     undefined: pageHome, board: () => pageBoard(params), quest: () => pageQuest(parts[1]),
-    creator: () => pageCreator(parts[1]), business: () => pageBusiness(parts[1]), creators: () => pageCreators(params),
+    creator: () => pageCreator(parts[1]), business: () => pageBusiness(parts[1]),
     plan: () => pagePlan(params), preview: () => pagePreview(parts[1]), workroom: () => pageWorkroom(parts[1], parts[2]),
     plans: pagePlans, guide: pageGuide
   };
@@ -1414,10 +1378,9 @@ function render(keepScroll) {
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.07.4";
+  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.07.5";
 
   if (parts[0] === "board") { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
-  if (parts[0] === "creators") { renderRosterGrid(); bindToolbar("#rosterTools", "creators", renderRosterGrid); }
   if (parts[0] === "plan" && isBiz() && $("#planForm")) bindPlanForm();
   if (parts[0] === "guide") bindXpCalc();
   if (window.afterRender) window.afterRender(parts, params);

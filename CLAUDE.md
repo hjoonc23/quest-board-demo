@@ -16,7 +16,7 @@ money, uploads or servers. The real app (later) will be a separate build.
 
 - Live: https://justinchun.me/quest-board-demo/ (GitHub Pages from `main`, repo root)
 - Previous version kept at `v0.01/`. Current version is in `README.md` and the `?v=` tags
-  (main is v0.07.4 as of 2026-12-13, once its PR merges). Work goes in through PRs; check `git log` for the latest.
+  (main is v0.07.4 as of 2026-12-13; v0.07.5 (Directory) is in a PR). Work goes in through PRs; check `git log` for the latest.
 - The decision log (`UGC-Quest-App-Brief.md`) is not in this repo. If a decision needs
   checking, ask Joon to attach it rather than guessing.
 
@@ -49,6 +49,7 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
 | `legal.js` | Draft legal pages and page directory |
 | `display.js` | Theme and per-corner floating button layout |
 | `campaigns.js` / `favorites.js` | Quest templates / favorites |
+| `directory.js` | Directory: Creators + Businesses tabs, listing choices (v0.07.5) |
 | `reports.js` | Dashboard and financial reports (`#/dashboard`, v0.07, proposal) |
 | `vendor/qrcode.js`, `fonts/` | Third-party (MIT / OFL); don't edit |
 
@@ -98,20 +99,23 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   - **Quest clearance** (Joon, 2026-12-13): replaces "home tier". Each rank has a quest clearance, the
     tier it's cleared for (Recruit D ... Elite S). In practice (screen labels) it's "Clearance: B Tier"; docs,
     descriptions, info text and the Guide name it "quest clearance". Internal code still calls it `home`.
-  - **Menu order** (Joon, 2026-12-13): Home, Quest Board, Creators, Favorites, Plan a quest (merchants),
+  - **Menu order** (Joon, 2026-12-13): Home, Quest Board, Directory (was Creators), Favorites, Plan a quest (merchants),
     Reports, Display; an icon on every item. Guide is in the footer only (Claude suggested not putting it in
     Settings, since it's reference reading, not a setting; not confirmed by Joon).
   - **Settings order** (Joon, 2026-12-13): Account, Sign-in & security, Billing & plan (creators: Payouts &
     tax), Notifications, Display; Privacy & data kept last (Claude's choice, not in Joon's list).
     Dashboard card settings live in Settings > Display; the Dashboard's Customize links there.
-  - **Directory** (Joon, 2026-12-13; not built yet): one "Directory" menu item (Creators + Businesses tabs)
+  - **Directory** (Joon, 2026-12-13; built in v0.07.5, `directory.js`): one "Directory" menu item (Creators + Businesses tabs)
     replaces "Creators". Who sees whom: merchants see creators (rank, quest clearance, niches, rough area,
-    sample work, rating; never earnings). Creators see businesses (name, category, town; no spend or budgets).
+    sample work, rating; never earnings). Creators see businesses (name; category and town only if it opts in; no spend or budgets).
     Creators see other creators as profiles only (no earnings, no list of businesses worked with), with a
     "hide me from other creators" switch; merchants always see every creator. Businesses are listed only if they
     opt in, and the choice applies to everyone (creators and merchants); listed businesses show very limited
     information (merchants never see another business's activity), and "segment" visibility is opt-in too.
-    Guests: no directory. Open: what "segment" means (business category, or which user groups can see it).
+    "Segment" means both (Joon): showing the category is its own opt-in, and the business picks which groups
+    (creators, other businesses) can find it. Guests: no directory. Claude's choices, not confirmed: the two
+    "who can find you" boxes double as the listing switch (no separate on/off); town is a third opt-in; the
+    switches live in Settings > Privacy & data; business cards aren't links for other businesses.
   - Desktop top bar: +, profile and menu are matching circles that grow on hover with a
     drop-down label; menu is a wine circle whose lines turn into an X when opened.
 

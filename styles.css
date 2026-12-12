@@ -261,6 +261,13 @@ a.quest-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); 
 .roster-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); color: var(--ink); }
 .roster-card h3, .roster-card .rc-title { margin: 0; font-size: 1.17rem; }
 .roster-card p { margin: .15rem 0; }
+.roster-card.static:hover { transform: none; box-shadow: var(--shadow); } /* Businesses tab for businesses: not a link */
+/* Directory tabs (links, one page each): same look as the Reports tab bar, not sticky */
+.dir-tabs { display: flex; gap: .25rem; padding: .25rem; margin-bottom: 1rem; background: var(--white); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); max-width: 28rem; }
+.dir-tabs a { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .4rem .75rem; border-radius: 999px; color: var(--wine); font-weight: 600; text-decoration: none; }
+.dir-tabs a:not([aria-current]):hover { background: var(--paper-2); }
+.dir-tabs a[aria-current] { background: var(--wine-fill); color: #fff; }
+.dir-tabs a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 /* ============ Forms ============ */
 .form label { display: block; margin: .85rem 0; font-weight: 600; font-size: .92rem; }

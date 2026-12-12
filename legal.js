@@ -183,10 +183,10 @@ const LEGAL = {
   `
 };
 
-function pageDirectory() {
+function pageSiteMap() { // "Page directory" in the footer; at #/pages since v0.07.5 (#/directory is the Directory)
   const signedIn = !isGuest();
   const groups = [
-    ["Explore", [["#/", "Home"], ["#/board", "Quest Board"], ["#/creators", "Creators"], ["#/plans", "Plans"], ["#/guide", "Guide"], ["#/guide#xp", "How ranks, tiers and XP work"], ["#/guide#badges", "Achievements and badges (proposal)"], ["#/settings/display", "Display: theme and button positions"]]],
+    ["Explore", [["#/", "Home"], ["#/board", "Quest Board"], ["#/directory", "Directory"], ["#/plans", "Plans"], ["#/guide", "Guide"], ["#/guide#xp", "How ranks, tiers and XP work"], ["#/guide#badges", "Achievements and badges (proposal)"], ["#/settings/display", "Display: theme and button positions"]]],
     ["Join and sign in", [["#/join", "Join GuildPost"], ["#/join/merchant", "Create a Merchant account"], ["#/join/adventurer", "Become an Adventurer"], ["#/signin", "Sign in"], ["#/signin?reset=1", "Reset your password"]]],
     ["Your account", signedIn ? [["#/me", "Your profile"], ["#/dashboard", "Dashboard"], ["#/reports", "Reports"], ["#/settings/account", "Settings: Account"], ["#/settings/security", "Settings: Sign-in & security"], ["#/settings/notifications", "Settings: Notifications"], isBiz() ? ["#/settings/billing", "Settings: Billing & plan"] : ["#/settings/payouts", "Settings: Payouts & tax"], ["#/settings/display", "Settings: Display"], ["#/settings/privacy", "Settings: Privacy & data"], ["#/favorites", "Favorites"]].concat(isBiz() ? [["#/plan", "Plan a quest"], ["#/plan?tpl=t-b1-1", "Plan a quest from a template"]] : []) : [["#/signin?next=%23%2Fsettings", "Sign in to see your account pages"]]],
     ["Examples", [["#/quest/q1", "A quest page"], ["#/preview/q1", "A quest preview"], ["#/business/b1", "A business profile"], ["#/creator/c6", "An Elite creator's profile"]]],
@@ -204,6 +204,6 @@ function pageDirectory() {
   const prevRoutes = window.ROUTES;
   window.ROUTES = (parts, params) => Object.assign(prevRoutes(parts, params), {
     legal: () => parts[1] && LEGAL[parts[1]] ? legalShell(parts[1], LEGAL[parts[1]]()) : pageLegalIndex(),
-    directory: pageDirectory
+    pages: pageSiteMap
   });
 }

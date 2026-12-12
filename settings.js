@@ -386,6 +386,7 @@ function secPayouts() {
 function secPrivacy() {
   const own = ownAccount();
   return `
+  ${window.dirSettingsCard ? dirSettingsCard() : ""}
   <div class="card">
     <h2>Storage on this device</h2>
     <p>Current choice: <b>${{ all: "All", necessary: "Necessary only", none: "None" }[consent] || "Not chosen"}</b></p>

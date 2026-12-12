@@ -36,8 +36,8 @@ function pageFavorites() {
           <p class="small fact-row"><span><b>${st.rank.name}</b> ·</span> <span>Clearance: ${st.rank.tier} Tier ·</span> <span>${c.questsDone} quests ·</span> <span>${c.questsDone ? c.rating.toFixed(1) + "★" : "new"}</span></p></div></a>
           ${favButton("creator:" + c.id, true)}
         </div>`; }).join("")}</div>
-        <p><a href="#/creators?fav=on">Filter the Creators page to your favorites</a></p>`
-        : `<div class="card"><p>No favorites yet. Choose <b>Favorite</b> on a creator's profile to save them here.</p><a class="btn" href="#/creators">Browse creators</a></div>`}
+        <p><a href="#/directory?fav=on">Filter the Directory to your favorites</a></p>`
+        : `<div class="card"><p>No favorites yet. Choose <b>Favorite</b> on a creator's profile to save them here.</p><a class="btn" href="#/directory">Browse creators</a></div>`}
     </div>`;
   }
   const bs = list.filter(k => k.startsWith("business:")).map(k => findBiz(k.split(":")[1])).filter(Boolean);

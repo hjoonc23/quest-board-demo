@@ -120,6 +120,23 @@ const BUSINESSES = [
     about: "Mud baths and mineral pools in a restored 1920s bathhouse." }
 ];
 
+/* ---------- Directory (Joon, 2026-12-13) ----------
+   Fictional starting choices for the sample accounts, so the Directory has something to show.
+   Businesses: nothing is shown unless they opt in. creators / businesses = who can find the listing;
+   category / town = extra details beyond the name. Creators: hideFromCreators (businesses always see them). */
+const DIRECTORY_DEFAULTS = {
+  business: { creators: false, businesses: false, category: false, town: false },
+  creator: { hideFromCreators: false },
+  samples: {
+    "business:b1": { creators: true, category: true, town: true },
+    "business:b2": { creators: true, businesses: true, category: true },
+    "business:b3": { creators: true, businesses: true, category: true, town: true },
+    "business:b5": { businesses: true },
+    "business:b6": { creators: true },
+    "creator:c4": { hideFromCreators: true }
+  }
+};
+
 /* ---------- Quests ----------
    minEngagement = engagement percentile vs. similar-size accounts (0–100).
    hoursAgo = when it went live (for the 48-hour head start for creators cleared for that tier). */
