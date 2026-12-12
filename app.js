@@ -1407,6 +1407,8 @@ function render(keepScroll) {
   if (html === "") return;
   $("#app").innerHTML = html;
   const section = "#/" + (parts[0] || "");
+  // Signed in, the menu's Home goes to the dashboard. The logo always goes to the homepage (#/).
+  $$("a[data-home]").forEach(a => a.setAttribute("href", isGuest() ? "#/" : "#/dashboard"));
   $$(".nav-desktop a, .menu-panel a").forEach(a => {
     const on = a.getAttribute("href") === section;
     a.classList.toggle("on", on);

@@ -87,7 +87,7 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
     only with Joon's OK.
   - **Dashboard vs Reports** (Joon, 2026-12-12): the signed-in **Dashboard** (`#/dashboard`) is a short,
     customizable summary (cards picked and ordered like the Display corner lists); full details live on
-    **Reports** (`#/reports`), one tab per report. The menu's Home goes to the Dashboard when signed in.
+    **Reports** (`#/reports`), one tab per report. The menu's Home goes to the Dashboard when signed in; the **logo always goes to the homepage** (`#/`), which must stay (Joon, 2026-12-12).
     Business report tabs: Spend, Funds held, Cost. Confirmed: tabs on all screen sizes; a tab bar that
     slides away on scroll down and back on scroll up; accounting exports use the Period only, whole account,
     signed from the GuildPost balance's side, "Advertising & marketing" as the suggested category,

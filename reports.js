@@ -60,7 +60,7 @@ const SAMPLE_PROFILE = {
 };
 
 const DAY = 864e5;
-const addDays = (d, n) => new Date(d.getTime() + n * DAY);
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; }; // calendar days, so daylight saving never shifts the date
 const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const daysBetween = (a, b) => Math.round((dayStart(b) - dayStart(a)) / DAY); // whole days, safe across daylight saving
 const round5 = n => Math.round(n / 5) * 5;
@@ -368,7 +368,7 @@ function acctEntries(rows, now) {
     if (r.funded <= now) out.push({ r, kind: "fund", date: r.funded, amount: fundAmount(r) });
     moves(r, now).forEach(m => out.push({ r, kind: m.kind, date: m.date, amount: m.kind === "loot" ? 0 : -m.amount, retail: m.kind === "loot" ? m.amount : 0 }));
   });
-  return out.sort((a, z) => a.date - z.date || (a.kind === "fund" ? -1 : 1));
+  return out.sort((a, z) => a.date - z.date || (z.kind === "fund") - (a.kind === "fund")); // funding first on the same day
 }
 const acctDesc = e => `${ACCT_KIND[e.kind]}: ${e.r.quest.title} (${e.r.creatorId ? creator(e.r.creatorId).name : "Another creator"})`;
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -475,7 +475,7 @@ function lineChart(st, kinds, title) {
       <span class="dash-cross" hidden></span>
       </div>
       <span class="dash-tip dash-linetip" hidden></span>
-      <span class="dash-axis start" aria-hidden="true">${shortDate(st.rg.start)}</span><span class="dash-axis end" aria-hidden="true">${shortDate(addDays(st.rg.start, n - 1))}</span>
+      <span class="dash-axis start" aria-hidden="true">${shortDate(st.rg.start)}</span><span class="dash-axis end" aria-hidden="true">${shortDate(addDays(st.rg.start, cur.length - 1))}</span>
     </div>
     <p class="sr-only dash-live" aria-live="polite"></p>
     ${monthTable(st, kinds, title)}
@@ -508,7 +508,7 @@ function lineAt(fig, i) {
   fig.dataset.idx = i;
   const plot = fig.querySelector(".dash-lineplot"), cross = plot.querySelector(".dash-cross"), tip = plot.querySelector(".dash-linetip");
   const pct = n > 1 ? (i / (n - 1)) * 100 : 0;
-  const day = (s, k) => new Date(s + k * DAY).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const day = (s, k) => addDays(new Date(s), k).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const cv = i < d.cur.length ? money(d.cur[i]) : "—", pv = d.cmp ? (i < d.cmp.length ? money(d.cmp[i]) : "—") : null;
   cross.hidden = tip.hidden = false;
   cross.style.left = pct + "%";
@@ -519,6 +519,7 @@ function lineAt(fig, i) {
 }
 function lineHide(fig) { fig.querySelectorAll(".dash-cross, .dash-linetip").forEach(e => { e.hidden = true; }); }
 function linePointer(e) {
+  if (!document.querySelector(".dash-line")) return; // no chart on this page
   const plot = e.target.closest(".dash-lineplot");
   document.querySelectorAll(".dash-line").forEach(f => { if (!plot || !f.contains(plot)) { if (document.activeElement !== f.querySelector(".dash-lineplot")) lineHide(f); } });
   if (!plot) return;
@@ -822,7 +823,7 @@ function dashCsv(st) {
   }));
   add(st.rg, "This period");
   if (st.cmp) add(st.cmp, "Comparison");
-  items.sort((a, z) => a[0] - z[0]).forEach(x => { x[0] = x[0].toISOString().slice(0, 10); L.push(x); });
+  items.sort((a, z) => a[0] - z[0]).forEach(x => { x[0] = isoDay(x[0]); L.push(x); });
   return L.map(csvLine).join("\r\n");
 }
 
@@ -832,7 +833,7 @@ function taxCsv(c, year) {
   const items = [];
   ledger().filter(r => r.creatorId === c.id).forEach(r => moves(r, now).forEach(m => { if (m.kind !== "refund" && inRange(m.date, yr)) items.push({ r, m }); }));
   items.sort((a, z) => a.m.date - z.m.date).forEach(({ r, m }) =>
-    lines.push([m.date.toISOString().slice(0, 10), findBiz(r.quest.businessId).name, r.quest.title, KIND_CSV[m.kind], m.amount.toFixed(2)]));
+    lines.push([isoDay(m.date), findBiz(r.quest.businessId).name, r.quest.title, KIND_CSV[m.kind], m.amount.toFixed(2)]));
   lines.push([], ["GuildPost demo: sample data, not a real tax record."]);
   return lines.map(csvLine).join("\r\n");
 }
@@ -865,7 +866,7 @@ document.addEventListener("click", e => {
   }
   if (e.target.closest("[data-dash-csv]") && !isGuest()) {
     const st = currentState();
-    download(`guildpost-demo-${st.side}-${st.period}${st.cmp ? "-vs-" + st.compare : ""}-${st.now.toISOString().slice(0, 10)}.csv`, dashCsv(st));
+    download(`guildpost-demo-${st.side}-${st.period}${st.cmp ? "-vs-" + st.compare : ""}-${isoDay(st.now)}.csv`, dashCsv(st));
     toast("Downloaded the report data");
     return;
   }
@@ -1036,7 +1037,7 @@ function homeEditor(side, shown) {
   </div>`;
 }
 
-function pageHome() {
+function pageDashboard() { // not "pageHome": that name is the marketing home in app.js
   if (isGuest()) return `<div class="wrap page narrow"><div class="card center"><h1>Dashboard</h1><p>Sign in to see your dashboard.</p><a class="btn primary" href="#/signin?next=%23%2Fdashboard">Sign in</a></div></div>`;
   const side = isBiz() ? "business" : "creator", who = isBiz() ? findBiz(viewAs.id) : creator(viewAs.id);
   if (!who) return notFound();
@@ -1100,17 +1101,7 @@ document.addEventListener("change", e => {
   toast(`${HOME_CARDS[side][k]} added`);
 });
 
-/* The menu's Home goes to the dashboard once you're signed in (it will be the home page). */
-{
-  const prevAfter = window.afterRender;
-  window.afterRender = (parts, params) => {
-    prevAfter(parts, params);
-    const home = document.querySelector('#menuPanel a[data-home]');
-    if (home) home.setAttribute("href", isGuest() ? "#/" : "#/dashboard");
-  };
-}
-
 {
   const prevRoutes = window.ROUTES;
-  window.ROUTES = (parts, params) => Object.assign(prevRoutes(parts, params), { dashboard: () => pageHome(), reports: () => pageReports(params) });
+  window.ROUTES = (parts, params) => Object.assign(prevRoutes(parts, params), { dashboard: () => pageDashboard(), reports: () => pageReports(params) });
 }
