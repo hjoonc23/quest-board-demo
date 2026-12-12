@@ -10,7 +10,10 @@ This repo is a **clickable front-end demo only**. Everything is fictional: no re
 money, uploads or servers. The real app (later) will be a separate build.
 
 - Live: https://justinchun.me/quest-board-demo/ (GitHub Pages from `main`, repo root)
-- Previous version kept at `v0.01/`. Current version is in `README.md` and the `?v=` tags.
+- Previous version kept at `v0.01/`. Current version is in `README.md` and the `?v=` tags
+  (v0.06.5 as of 2026-12-12). Work goes in through PRs; check `git log` for the latest.
+- The decision log (`UGC-Quest-App-Brief.md`) is not in this repo. If a decision needs
+  checking, ask Joon to attach it rather than guessing.
 
 ## How Joon works (follow these)
 - **Ask clarifying questions whenever something is unclear.** Don't guess on product,
@@ -23,6 +26,8 @@ money, uploads or servers. The real app (later) will be a separate build.
   JavaScript changes in plain words, and avoid adding frameworks or build steps.
 - Be critical, not a yes-person: if a request seems likely to hurt UX, accessibility or
   security, say why before (or instead of) doing it.
+- **"sidebar:" rule:** when a message starts with `sidebar:`, finish that task first, then
+  go straight back to the main task without being asked.
 - **Merging to `main` needs Joon's explicit OK every time.** Work on a branch, open a PR.
 - Prefer small PRs, one goal each, with before/after screenshots for visual changes.
 
@@ -54,13 +59,14 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   business approves; auto-approve after 5 days; dispute flow keeps the term "kill fee".
 - **Accounts:** Merchant (business) and Adventurer (creator). Gov ID (Stripe Identity,
   planned) required to take quests. MFA plus Google/Apple sign-in in the real app.
-- **Plans (business):** Plus, Pro, Enterprise (custom pricing). Businesses pay a monthly
+- **Plans (business):** Plus, Pro, Enterprise (custom pricing). Keep these professional
+  names; don't use fantasy names for plans. Businesses pay a monthly
   subscription plus processing; creators pay no subscription, only a % of earnings.
   Prices are NOT decided.
 - **Ranks (creator):** Recruit D, Novice C, Journeyman B, Captain A, Elite S (S+ invite-only).
   Earned only by on-platform record; probation, not demotion.
 - **Voice:** homepage and business screens are professional and plain (no Bounty/Loot/rank
-  jargon); guild/adventurer language only on the creator side.
+  jargon). Creators still see the guild words, including "Bounty" and "Loot".
 - **Brand (working choice, not final):** GuildPost, wax-seal "G", Vintage palette
   wine `#5B1A36`, paper `#FBF7F0`, gold `#C99A2E` (use dark gold `#8A6516` for text on paper;
   plain gold fails contrast), Fraunces + Inter. Trademark and domain checks still pending.
@@ -82,8 +88,19 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
 - Final name, badge art, avatar style, "Guild Council", Expo + Supabase stack, USDC later.
 - Defaults Claude chose that Joon hasn't confirmed: Light theme default, private favorites,
   templates open to all plans, hover-open desktop menu, buttons return after ~0.9 s idle.
-- Older proposals used plan names Merchant/Patron/Charter; the demo and newest brief use
-  Plus/Pro/Enterprise. Ask before changing either.
+- **Financial reports and dashboards** (current task, proposed, not approved). Business:
+  spend summary, funds held/committed, cost per quest and per piece, bonus results,
+  content library with usage-rights expiry, statements/CSV. Creator: earnings summary
+  (product credit as its own line), payout status, year-end tax summary, optional
+  quarterly set-aside reminder (creator picks the %), earnings by tier/business, kill fees
+  and revisions. Suggested first build: reports 1–3 for each, all labeled fictional.
+  Waits on Joon's feedback on the list. Money in the demo (`data.js`): base pay held until
+  approval, per-result bonus up to a funded cap (unearned refunded), product credit
+  ("Loot") at retail value as taxable income, 30% kill fee; plan/service fees not set.
+  Who issues which tax form is an open question for an accountant or attorney.
+- Backlog (not started): waitlist (trademark search + waitlist privacy notice first),
+  payments flow, notifications, abuse reports and disputes, help/contact, onboarding tour,
+  contact sharing after acceptance, link previews, styled 404, admin/moderation console.
 - Open legal items for a CA lawyer: tied-house rules (wine as reward), AB 5, card surcharges.
   Legal pages are drafts for attorney review; never call them final.
 
