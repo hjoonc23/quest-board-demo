@@ -264,6 +264,11 @@ a.quest-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); 
 
 /* ============ Forms ============ */
 .form label { display: block; margin: .85rem 0; font-weight: 600; font-size: .92rem; }
+/* A field whose label sits beside an info (i) button: the button can't be inside the <label>,
+   or the label would point at the button instead of the field. Looks like a .form label. */
+.form .flabel { margin: .85rem 0; font-weight: 600; font-size: .92rem; }
+.form .flabel > label[for] { display: inline; margin: 0; }
+.form label.inline + .info-wrap { margin-left: -.55rem; top: -.25rem; } /* info (i) right after a checkbox label, as close as when it sat inside */
 .form label.inline { display: inline-flex; gap: .45rem; align-items: center; font-weight: 400; margin: .3rem 1rem .3rem 0; min-height: 2.25rem; }
 .form input:not([type=checkbox]):not([type=radio]):not([type=range]), .form select, .form textarea {
   display: block; width: 100%; margin-top: .35rem; padding: .7rem .8rem; border: 1px solid #d8ccbf; border-radius: .6rem; font: 400 1rem var(--sans); background: var(--paper); color: var(--ink); transition: border-color .15s, box-shadow .15s;

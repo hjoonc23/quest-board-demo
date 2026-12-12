@@ -543,7 +543,7 @@ function pageQuest(id) {
       <h2>Can ${esc(c.name.split(" ")[0])} take this quest?</h2>
       <ul class="checks">${e.checks.map(x => `<li class="${x.pass ? "pass" : "fail"}${x.soft ? " soft" : ""}"><span class="sr">${x.pass ? "Met:" : "Not met:"}</span>${esc(x.label)}</li>`).join("")}</ul>
       ${t ? `<a class="btn primary block" href="#/workroom/${q.id}/${c.id}">Open quest workroom</a>`
-          : e.ok ? `<button class="btn primary block" data-toggle="#signBox">Review agreement &amp; accept</button>`
+          : e.ok ? `<button type="button" class="btn primary block" data-toggle="#signBox">Review agreement &amp; accept</button>`
                  : `<p class="muted small">Not eligible yet. Finishing quests at your home tier earns XP toward the next rank.</p>`}
     </div>`;
   } else if (ownsQuest(q)) {
@@ -553,10 +553,10 @@ function pageQuest(id) {
       <h2>Your quest</h2>
       <p class="big-number">${qa.total}<small> ${qa.total === 1 ? "creator qualifies" : "creators qualify"}${qualifyMix(qa) ? ` (${qualifyMix(qa)})` : ""}</small></p>
       <div class="edit-menu">
-        <button class="btn block" data-toggle="#editMenu" aria-expanded="false">Edit ▾</button>
+        <button type="button" class="btn block" data-toggle="#editMenu" aria-expanded="false">Edit ▾</button>
         <div id="editMenu" class="dropdown" hidden>
-          ${signed.length ? `<button class="linkbtn" disabled>Edit quest <small>(locked: ${signed.length} creator${signed.length > 1 ? "s have" : " has"} signed)</small></button>
-            <button class="linkbtn" data-toggle="#reviseBox">Propose post-acceptance revision</button>`
+          ${signed.length ? `<button type="button" class="linkbtn" disabled>Edit quest <small>(locked: ${signed.length} creator${signed.length > 1 ? "s have" : " has"} signed)</small></button>
+            <button type="button" class="linkbtn" data-toggle="#reviseBox">Propose post-acceptance revision</button>`
             : `<a href="#/plan?edit=${q.id}">Edit quest</a>`}
         </div>
       </div>
@@ -579,7 +579,7 @@ function pageQuest(id) {
     <a class="back" href="#/board">← Quest Board</a>
     <div class="detail">
       <div>
-        <div class="qc-top">${tierBadge(q.tier, "lg")}<span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+ only</span>` : ""}${q.openToRising ? `<span class="pill">Open to rising talent</span>` : ""}<span class="push">${shareBlock(pageURL("#/quest/" + q.id), q.title + " on GuildPost")}</span></div>
+        <div class="qc-top">${tierBadge(q.tier, "lg")}<span class="pill">${catLabel(q.category)}</span>${q.alcohol ? `<span class="pill age">21+ only</span>` : ""}${q.openToRising ? `<span class="pill">Open to rising talent</span>` : ""}<div class="push">${shareBlock(pageURL("#/quest/" + q.id), q.title + " on GuildPost")}</div></div>
         <h1 class="detail-title">${esc(q.title)}</h1>
         <p class="byline">${b.id ? `<a href="#/business/${b.id}">${esc(b.name)}</a>` : esc(b.name)}${b.city ? " · " + esc(b.city) : ""} ${(b.verified || []).length ? `<span class="pill ok">Verified business</span>` : ""} ${b.id ? favButton("business:" + b.id, true) : ""}</p>
         ${questBody(q)}
@@ -588,18 +588,18 @@ function pageQuest(id) {
           <h2>Agreement</h2>
           ${agreementHTML(q)}
           <label class="inline-check"><input type="checkbox" id="agreeChk"> I've read and agree to the standard agreement and this quest's custom terms.</label>
-          <button class="btn primary lg" data-apply="${q.id}" disabled id="applyBtn">Sign &amp; apply</button>
+          <button type="button" class="btn primary lg" data-apply="${q.id}" disabled id="applyBtn">Sign &amp; apply</button>
         </div>` : ""}
         <div class="card" id="qa">
           <h2>Questions &amp; answers</h2>
           <p class="muted small">Answers are public so every applicant gets the same information.</p>
           ${(q.qa || []).map((x, i) => `
             <div class="qa-item"><p><b>Q:</b> ${esc(x.q)} <span class="muted small">— ${esc(x.by)}</span></p>
-            ${x.a ? `<p><b>A:</b> ${esc(x.a)}</p>` : ownsQuest(q) ? `<form class="qa-answer" data-answer="${i}"><input name="a" maxlength="500" placeholder="Write an answer…" required><button class="btn small">Answer</button></form>` : `<p class="muted small">Awaiting answer</p>`}</div>`).join("") || `<p class="muted">No questions yet.</p>`}
-          ${canAsk ? `<form class="form" id="askForm"><label>Ask ${esc(b.name)} a question <textarea name="q" rows="2" data-max="500" required></textarea></label><button class="btn small">Post question</button></form>` : c ? `<p class="muted small">Verify your ID to ask questions.</p>` : ""}
+            ${x.a ? `<p><b>A:</b> ${esc(x.a)}</p>` : ownsQuest(q) ? `<form class="qa-answer" data-answer="${i}"><input name="a" maxlength="500" placeholder="Write an answer…" required><button type="submit" class="btn small">Answer</button></form>` : `<p class="muted small">Awaiting answer</p>`}</div>`).join("") || `<p class="muted">No questions yet.</p>`}
+          ${canAsk ? `<form class="form" id="askForm"><label>Ask ${esc(b.name)} a question <textarea name="q" rows="2" data-max="500" required></textarea></label><button type="submit" class="btn small">Post question</button></form>` : c ? `<p class="muted small">Verify your ID to ask questions.</p>` : ""}
         </div>
       </div>
-      <aside class="side">${side}</aside>
+      <aside class="side" aria-label="Quest actions">${side}</aside>
     </div>
   </div>`;
 }
@@ -642,7 +642,7 @@ function questBody(q) {
       <dt>Kill fee ${info("killfee")}</dt><dd>30% of base payment; the creator keeps the content</dd>
       ${q.customTerms ? `<dt>Custom terms ${info("custom")}</dt><dd>${esc(q.customTerms)}</dd>` : ""}
     </dl>
-    <button class="linkbtn" data-toggle="#fullAgreement">Read the full agreement</button>
+    <button type="button" class="linkbtn" data-toggle="#fullAgreement">Read the full agreement</button>
     <div id="fullAgreement" hidden>${agreementHTML(q)}</div>
   </div>`;
 }
@@ -657,7 +657,7 @@ function pageCreator(id) {
   return `
   <div class="wrap page">
     <div class="profile-layout">
-      <aside class="card profile-card">
+      <aside class="card profile-card" aria-label="Profile summary">
         <div class="photo-slot">${faceFor(c, 128)}</div>
         ${isMe ? `<label class="btn small upload">Upload photo<input type="file" accept="image/*" id="photoInput" hidden></label>
           ${c.photoStatus ? `<p class="small muted">${c.photoStatus}</p>` : `<p class="small muted">Optional. Faces not required once your ID is verified. Every photo is checked for nudity, violence and drugs.</p>`}` : ""}
@@ -692,7 +692,7 @@ function pageCreator(id) {
           <h2>Verified accounts</h2>
           <ul class="accounts">
             ${Object.entries(c.platforms).map(([p, a]) => `<li><b>${PLATFORMS[p]}</b><span class="pill ok">Ownership verified</span><span>${fmt(a.followers)} followers</span><span class="muted">Engagement: ${ordinal(a.eng)} percentile for its size</span></li>`).join("")}
-            <li><b>Government ID</b>${c.idVerified ? `<span class="pill ok">Verified</span>` : isMe ? `<button class="btn small" data-verify-id>Verify ID</button><span class="muted small">Demo: simulated. The real app uses Stripe Identity, so GuildPost never stores ID images.</span>` : `<span class="pill no">Not verified</span>`}</li>
+            <li><b>Government ID</b>${c.idVerified ? `<span class="pill ok">Verified</span>` : isMe ? `<button type="button" class="btn small" data-verify-id>Verify ID</button><span class="muted small">Demo: simulated. The real app uses Stripe Identity, so GuildPost never stores ID images.</span>` : `<span class="pill no">Not verified</span>`}</li>
           </ul>
           <p class="muted small">${c.age21 && c.idVerified ? "Age 21+ verified." : c.age21 ? "Age 21+ as entered at sign-up; confirmed when you verify your ID." : "Under 21: alcohol quests are hidden."}</p>
         </div>
@@ -731,7 +731,7 @@ function pageBusiness(id) {
     </div>
     ${isMe && !b.verified.length ? `<div class="card notice-soft"><h2>Finish verification</h2>
       <p>You can plan and draft quests now. To publish, we verify your business registration and the owner's ID (Stripe Identity in the real app, so GuildPost never stores ID images)${b.alcohol ? ", plus your ABC license" : ""}.</p>
-      <button class="btn primary" data-verify-biz>Verify business (simulated)</button></div>` : ""}
+      <button type="button" class="btn primary" data-verify-biz>Verify business (simulated)</button></div>` : ""}
     <div class="stats two">
       <div class="stat"><b>${b.rating ? b.rating.toFixed(1) : "New"}</b><small>Creator rating</small></div>
       <div class="stat"><b>${b.questsPosted}</b><small>Quests posted</small></div>
@@ -809,7 +809,7 @@ function pagePlan(params) {
     <div class="wrap page narrow"><div class="card center">
       <h1>Planning quests is for businesses</h1>
       <p>${isGuest() ? "Sign in or create a Merchant account to plan a quest." : "You're signed in as a creator. Switch to a business to plan a quest."}</p>
-      ${isGuest() ? `<a class="btn primary" href="#/join/merchant">Create a Merchant account</a> <a class="btn" href="#/signin">Sign in</a>` : `<button class="btn primary" data-switch="business:b1">View as a sample business</button>`}
+      ${isGuest() ? `<a class="btn primary" href="#/join/merchant">Create a Merchant account</a> <a class="btn" href="#/signin">Sign in</a>` : `<button type="button" class="btn primary" data-switch="business:b1">View as a sample business</button>`}
     </div></div>`;
   const biz = findBiz(viewAs.id);
   const editId = params.get("edit");
@@ -854,8 +854,8 @@ function pagePlan(params) {
             <input type="number" inputmode="numeric" name="min_${k}" value="${plat(k) ? plat(k).min : 1000}" min="0" step="100" aria-label="${n} minimum followers"></div>`).join("")}
           <label>Creators need <select name="platformMode"><option value="all" ${v.platformMode !== "any" ? "selected" : ""}>all checked platforms</option><option value="any" ${v.platformMode === "any" ? "selected" : ""}>any one of them</option></select></label>
         </fieldset>
-        <label>Minimum engagement ${info("engagement")}: <output id="engOut"></output> percentile
-          <input type="range" name="minEngagement" min="0" max="90" step="5" value="${v.minEngagement}"></label>
+        <div class="flabel"><label for="pf-minEngagement">Minimum engagement</label> ${info("engagement")}: <output id="engOut"></output> percentile
+          <input type="range" id="pf-minEngagement" name="minEngagement" min="0" max="90" step="5" value="${v.minEngagement}"></div>
         <fieldset>
           <legend>Content fit</legend>
           <div class="checkrow">${NICHES.map(n => `<label class="inline"><input type="checkbox" name="niche" value="${n}" ${v.niches.includes(n) ? "checked" : ""}> ${n}</label>`).join("")}
@@ -865,7 +865,7 @@ function pagePlan(params) {
 
         <h2><span class="step">3</span> Deliverables and approval</h2>
         <label>Deliverables (one per line) <textarea name="deliverables" rows="3" data-lines="${LIMITS.lines}" data-linemax="${LIMITS.line}">${esc(v.deliverables.join("\n"))}</textarea></label>
-        <label>Approval checklist (one per line) ${info("checklist")} <textarea name="checklist" rows="4" data-lines="${LIMITS.lines}" data-linemax="${LIMITS.line}">${esc(v.checklist.join("\n"))}</textarea></label>
+        <div class="flabel"><label for="pf-checklist">Approval checklist (one per line)</label> ${info("checklist")} <textarea id="pf-checklist" name="checklist" rows="4" data-lines="${LIMITS.lines}" data-linemax="${LIMITS.line}">${esc(v.checklist.join("\n"))}</textarea></div>
         <fieldset class="${check.trim()}">
           <legend>Deadline ${info("deadline")}</legend>
           <div class="deadline-row"><label class="inline"><input type="radio" name="deadlineType" value="days" ${v.deadline.type === "days" ? "checked" : ""}> Within</label>
@@ -874,10 +874,10 @@ function pagePlan(params) {
             <input type="date" name="deadlineDate" min="${tomorrow}" value="${v.deadline.date || ""}" aria-label="Deadline date"></div>
         </fieldset>
         <div class="row3">
-          <label>Revision rounds ${info("revisions")} <input type="number" inputmode="numeric" name="revisions" value="${v.revisions}" min="0" max="5"></label>
-          <label class="${check.trim()}">Creator slots ${info("slots")} <input type="number" inputmode="numeric" name="slots" value="${v.slots}" min="1" max="50"></label>
+          <div class="flabel"><label for="pf-revisions">Revision rounds</label> ${info("revisions")} <input type="number" inputmode="numeric" id="pf-revisions" name="revisions" value="${v.revisions}" min="0" max="5"></div>
+          <div class="flabel${check}"><label for="pf-slots">Creator slots</label> ${info("slots")} <input type="number" inputmode="numeric" id="pf-slots" name="slots" value="${v.slots}" min="1" max="50"></div>
         </div>
-        <label>Usage rights ${info("usage")} <select name="usage">${Object.entries(USAGE_RIGHTS).map(([k, l]) => `<option value="${k}" ${v.usage === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <div class="flabel"><label for="pf-usage">Usage rights</label> ${info("usage")} <select id="pf-usage" name="usage">${Object.entries(USAGE_RIGHTS).map(([k, l]) => `<option value="${k}" ${v.usage === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <fieldset>
           <legend>Post stays live ${info("live")}</legend>
           <select name="liveDays" aria-label="Minimum time live" ${v.ongoing ? "disabled" : ""}>${Object.entries(LIVE_OPTIONS).map(([k, l]) => `<option value="${k}" ${+k === v.liveDays ? "selected" : ""}>${l}</option>`).join("")}</select>
@@ -904,12 +904,12 @@ function pagePlan(params) {
         </div>
         <label class="${check.trim()}">Base payment per creator ($) <input type="number" inputmode="numeric" name="base" value="${v.pay.base}" min="0" step="25"></label>
         <div class="row3">
-          <label>Performance bonus for ${info("bonus")} <input name="bonusKind" data-max="${LIMITS.bonusKind}" value="${esc(v.pay.bonus ? v.pay.bonus.kind : "Sales (unique code)")}"></label>
+          <div class="flabel"><label for="pf-bonusKind">Performance bonus for</label> ${info("bonus")} <input id="pf-bonusKind" name="bonusKind" data-max="${LIMITS.bonusKind}" value="${esc(v.pay.bonus ? v.pay.bonus.kind : "Sales (unique code)")}"></div>
           <label>$ per result <input type="number" inputmode="numeric" name="perUnit" value="${v.pay.bonus ? v.pay.bonus.perUnit : 20}" min="0"></label>
           <label>Bonus cap per creator ($) <input type="number" inputmode="numeric" name="cap" value="${v.pay.bonus ? v.pay.bonus.cap : 200}" min="0" step="25"></label>
         </div>
         <div class="row3">
-          <label>Product or store credit ${info("loot")} <input name="lootItem" data-max="${LIMITS.lootItem}" value="${esc(v.loot.item || "")}"></label>
+          <div class="flabel"><label for="pf-lootItem">Product or store credit</label> ${info("loot")} <input id="pf-lootItem" name="lootItem" data-max="${LIMITS.lootItem}" value="${esc(v.loot.item || "")}"></div>
           <label>Retail value ($) <input type="number" inputmode="numeric" name="lootValue" value="${v.loot.value || 0}" min="0"></label>
         </div>
 
@@ -917,12 +917,12 @@ function pagePlan(params) {
         <div class="suggest" id="tierSuggest"></div>
         <label>Tier <select name="tier">${TIERS.map(t => `<option value="${t}">${t === "S+" ? "S+ (invite-only, Elites)" : "Tier " + t + " · " + (RANKS.find(r => r.tier === t) || {}).name + "s"}</option>`).join("")}</select></label>
         <label class="override-field" hidden>Why a different tier? (needed when moving more than one tier) <input name="tierReason" data-max="${LIMITS.reason}" value="${esc(v.tierReason || "")}"></label>
-        <label class="inline"><input type="checkbox" name="openToRising" ${v.openToRising ? "checked" : ""}> Open to rising talent ${info("rising")}</label>
+        <label class="inline"><input type="checkbox" name="openToRising" ${v.openToRising ? "checked" : ""}> Open to rising talent</label>${info("rising")}
 
         <h2><span class="step">7</span> Agreement</h2>
         <p class="small">Every quest uses the standard agreement. <button type="button" class="linkbtn" data-toggle="#stdAgreement">Preview the standard agreement</button></p>
         <div id="stdAgreement" class="std-agree" hidden></div>
-        <label>Custom terms (optional) ${info("custom")} <textarea name="customTerms" rows="4" data-max="${LIMITS.custom}" placeholder="e.g. visiting hours, parking, brand words to avoid">${esc(v.customTerms || "")}</textarea></label>
+        <div class="flabel"><label for="pf-customTerms">Custom terms (optional)</label> ${info("custom")} <textarea id="pf-customTerms" name="customTerms" rows="4" data-max="${LIMITS.custom}" placeholder="e.g. visiting hours, parking, brand words to avoid">${esc(v.customTerms || "")}</textarea></div>
 
         <div class="form-actions">
           <button class="btn lg" type="submit" data-save="template">Save as template</button>
@@ -930,7 +930,7 @@ function pagePlan(params) {
           <button class="btn primary lg" type="submit" data-save="review">Preview &amp; review →</button>
         </div>
       </form>
-      <aside class="side"><div class="card sticky" id="livePanel"></div></aside>
+      <aside class="side" aria-label="Live check"><div class="card sticky" id="livePanel"></div></aside>
     </div>
   </div>`;
 }
@@ -1058,14 +1058,14 @@ function pagePreview(id) {
         ${questBody(q)}
         <div class="card"><h2>Full agreement</h2>${agreementHTML(q)}</div>
       </div>
-      <aside class="side">
+      <aside class="side" aria-label="Publishing">
         ${own && !(bizOf(q).verified || []).length ? `<div class="card sticky notice-soft"><h2>Verify your business first</h2><p>Quests go live only from verified businesses. We check your business registration and the owner's ID${q.alcohol ? ", plus your ABC license for alcohol quests" : ""}.</p><a class="btn primary block" href="#/business/${q.businessId}">Go to verification</a></div>` : own ? `<div class="card sticky">
           <h2>${q.status === "scheduled" ? "Scheduled" : "Ready to go live?"}</h2>
           <form id="scheduleForm" class="form">
             <label>${q.status === "scheduled" ? "Change the date" : "Schedule for"} <input type="datetime-local" name="when" value="${q.scheduledAt ? new Date(new Date(q.scheduledAt) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : local}" required></label>
             <button class="btn primary block" type="submit">${q.status === "scheduled" ? "Update schedule" : "Schedule"}</button>
           </form>
-          <button class="btn block" data-publish="${q.id}">Publish now</button>
+          <button type="button" class="btn block" data-publish="${q.id}">Publish now</button>
           <p class="muted small">Scheduling is the default, so there's one more chance to catch mistakes.</p>
         </div>` : `<div class="card"><p class="muted">Preview shared by ${esc(bizOf(q).name)}. Only they can publish it.</p></div>`}
       </aside>
@@ -1080,13 +1080,13 @@ function pageWorkroom(qid, cid) {
   if (!q || !c) return notFound();
   const t = trackers[qid + ":" + cid];
   const isCreator = viewAs.type === "creator" && viewAs.id === cid, isOwner = ownsQuest(q);
-  if (!t || (!isCreator && !isOwner)) return `<div class="wrap page narrow"><h1>Quest workroom</h1><div class="card"><p>This workroom is private to ${esc(c.name)} and ${esc(bizOf(q).name)}.</p><button class="btn" data-switch="creator:${cid}">View as ${esc(c.name)}</button> <button class="btn" data-switch="business:${q.businessId}">View as ${esc(bizOf(q).name)}</button></div></div>`;
+  if (!t || (!isCreator && !isOwner)) return `<div class="wrap page narrow"><h1>Quest workroom</h1><div class="card"><p>This workroom is private to ${esc(c.name)} and ${esc(bizOf(q).name)}.</p><button type="button" class="btn" data-switch="creator:${cid}">View as ${esc(c.name)}</button> <button type="button" class="btn" data-switch="business:${q.businessId}">View as ${esc(bizOf(q).name)}</button></div></div>`;
   const b = bizOf(q), step = t.step;
-  const wait = (who, sw) => `<p class="muted">Waiting on ${esc(who)}. <button class="linkbtn" data-switch="${sw}">Switch to ${esc(who)}</button></p>`;
+  const wait = (who, sw) => `<p class="muted">Waiting on ${esc(who)}. <button type="button" class="linkbtn" data-switch="${sw}">Switch to ${esc(who)}</button></p>`;
   let panel = "";
   if (t.killed) panel = `<div class="card notice">Rejected after all revision rounds. Kill fee of ${money(Math.round(q.pay.base * 0.3))} paid to the creator, who keeps the content.</div>`;
-  else if (step === 0) panel = isOwner ? `<button class="btn primary" data-act="accept">Accept ${esc(c.name.split(" ")[0])}</button>` : wait(b.name, "business:" + q.businessId);
-  else if (step === 1) panel = isOwner ? `<button class="btn primary" data-act="fund">Sign &amp; fund ${money(q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0))}</button>` : wait(b.name, "business:" + q.businessId);
+  else if (step === 0) panel = isOwner ? `<button type="button" class="btn primary" data-act="accept">Accept ${esc(c.name.split(" ")[0])}</button>` : wait(b.name, "business:" + q.businessId);
+  else if (step === 1) panel = isOwner ? `<button type="button" class="btn primary" data-act="fund">Sign &amp; fund ${money(q.pay.base + (q.pay.bonus ? q.pay.bonus.cap : 0))}</button>` : wait(b.name, "business:" + q.businessId);
   else if (step === 2) panel = isCreator ? `
     <form class="card form" id="draftForm">
       <h2>Submit your draft</h2>
@@ -1112,8 +1112,8 @@ function pageWorkroom(qid, cid) {
       </div>
       <p class="muted small">Revision requests must untick at least one checklist item. Drafts approve automatically after 5 days without a reply.</p>
     </form>` : `${draftView(t.draft)}${wait(b.name, "business:" + q.businessId)}`;
-  else if (step === 4) panel = isCreator ? `<form class="card form" id="postedForm"><h2>Approved! Post it</h2><label>Link to the live post <input type="url" name="url" placeholder="https://" maxlength="300" required></label><button class="btn primary">Mark as posted</button></form>` : wait(c.name, "creator:" + cid);
-  else if (step === 5) panel = `<button class="btn primary" data-act="pay">Release payment <small>(automatic in the real app)</small></button>`;
+  else if (step === 4) panel = isCreator ? `<form class="card form" id="postedForm"><h2>Approved! Post it</h2><label>Link to the live post <input type="url" name="url" placeholder="https://" maxlength="300" required></label><button type="submit" class="btn primary">Mark as posted</button></form>` : wait(c.name, "creator:" + cid);
+  else if (step === 5) panel = `<button type="button" class="btn primary" data-act="pay">Release payment <small>(automatic in the real app)</small></button>`;
   const pending = (t.revisions || []).filter(r => r.status === "pending");
   return `
   <div class="wrap page narrow">
@@ -1121,15 +1121,15 @@ function pageWorkroom(qid, cid) {
     <h1>Quest workroom</h1>
     <p class="muted">${esc(c.name)} × ${esc(b.name)} · ${tierBadge(q.tier)} ${t.kind === "step-down" ? "Step-down quest" : t.kind === "stretch" ? "Stretch quest" : "Home-tier quest"} · Private to both sides</p>
     <ol class="tracker">${STEPS.map(([s, f], i) => `<li class="${t.killed ? (i <= step ? "done" : "") : i < step ? "done" : i === step ? "now" : ""}" ${i === step && !t.killed ? 'aria-current="step"' : ""}>${s}${f ? aka(f) : ""}</li>`).join("")}</ol>
-    ${pending.map((r, i) => `<div class="card notice-soft"><h3>Post-acceptance revision proposed</h3><p>${esc(r.text)}</p>${isCreator ? `<button class="btn primary small" data-rev="accept">Accept change</button> <button class="btn small" data-rev="decline">Decline (keep original terms)</button>` : `<p class="muted small">Waiting for ${esc(c.name.split(" ")[0])} to respond.</p>`}</div>`).join("")}
+    ${pending.map((r, i) => `<div class="card notice-soft"><h3>Post-acceptance revision proposed</h3><p>${esc(r.text)}</p>${isCreator ? `<button type="button" class="btn primary small" data-rev="accept">Accept change</button> <button type="button" class="btn small" data-rev="decline">Decline (keep original terms)</button>` : `<p class="muted small">Waiting for ${esc(c.name.split(" ")[0])} to respond.</p>`}</div>`).join("")}
     <div class="actions">${panel}</div>
     <div class="card">
       <h2>Messages</h2>
       <ul class="thread">${(t.messages || []).map(m => `<li class="${m.role === viewAs.type ? "mine" : ""}"><b>${esc(m.from)}</b><span>${esc(m.text)}</span></li>`).join("") || `<li class="muted">No messages yet. Messages stay with this quest, so both sides have a record.</li>`}</ul>
-      <form id="msgForm" class="msg-form"><label class="sr" for="msgText">Message</label><input id="msgText" name="text" maxlength="500" placeholder="Write a message…" required><button class="btn small primary">Send</button></form>
+      <form id="msgForm" class="msg-form"><label class="sr" for="msgText">Message</label><input id="msgText" name="text" maxlength="500" placeholder="Write a message…" required><button type="submit" class="btn small primary">Send</button></form>
     </div>
     <div class="card"><h2>Activity</h2><ul class="log">${t.log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>
-    <button class="btn small ghost" data-act="reset">Reset this demo quest</button>
+    <button type="button" class="btn small ghost" data-act="reset">Reset this demo quest</button>
   </div>`;
 }
 function draftView(d) {
@@ -1190,7 +1190,7 @@ function pageGuide() {
       <h3>How XP lines up with the rank gates</h3>
       <p>"Par" means 4★, on time, at your home tier. The XP thresholds are set so a creator at par meets the XP gate on the same quest as the quest-count gate:</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="XP and rank gates table (scrolls sideways)"><table class="xp-table">
-        <thead><tr><th>Rank</th><th>Quests</th><th>XP at par</th><th>Satisfaction</th><th>On time</th><th>At tier below</th></tr></thead>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Quests</th><th scope="col">XP at par</th><th scope="col">Satisfaction</th><th scope="col">On time</th><th scope="col">At tier below</th></tr></thead>
         <tbody>
           <tr><td>Novice</td><td>25</td><td>25 × 10 = 250</td><td>75+ (3.75★ avg)</td><td>90%+</td><td>20 D</td></tr>
           <tr><td>Journeyman</td><td>50</td><td>250 + 25 × 30 = 1,000</td><td>85+ (4.25★)</td><td>90%+</td><td>20 C</td></tr>
@@ -1209,13 +1209,13 @@ function pageGuide() {
       <h3>Different businesses, scaled to availability</h3>
       <p>Counted at the tier you work at: to become a Captain, it's different businesses you've done tier B quests for. Needed = the smaller of the target and half the businesses available, but at least ${BUSINESS_GATE.floor} (or all of them, if fewer than ${BUSINESS_GATE.floor} are available). "Available" means verified businesses near you that posted quests at the tier you work at in the last ${BUSINESS_GATE.windowMonths} months.</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Different businesses table (scrolls sideways)"><table class="xp-table">
-        <thead><tr><th>Rank</th><th>Target</th><th>Businesses available (sample)</th><th>Needed now</th><th>In a quiet area (3 available)</th></tr></thead>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Target</th><th scope="col">Businesses available (sample)</th><th scope="col">Needed now</th><th scope="col">In a quiet area (3 available)</th></tr></thead>
         <tbody>${RANKS.slice(1).map(r => `<tr><td>${r.name}</td><td>${BUSINESS_GATE.targets[r.id]}</td><td>${DEMO_AVAILABILITY[r.below.tier]} at tier ${r.below.tier}</td><td>${businessesNeeded(r)}</td><td>${businessesNeeded(r, 3)}</td></tr>`).join("")}</tbody>
       </table></div>
       <p class="small muted">Availability numbers are invented for the demo. The real figure is recalculated monthly for each creator's area.</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Worked examples table (scrolls sideways)"><table class="xp-table">
         <caption>Worked examples: total quests to reach each rank from Recruit</caption>
-        <thead><tr><th>Creator</th><th>Novice</th><th>Journeyman</th><th>Captain</th><th>Elite</th></tr></thead>
+        <thead><tr><th scope="col">Creator</th><th scope="col">Novice</th><th scope="col">Journeyman</th><th scope="col">Captain</th><th scope="col">Elite</th></tr></thead>
         <tbody>
           <tr><td>Excellent: 70% 5★, 30% 4★ (4.7★), always on time</td><td>25</td><td>50</td><td>100</td><td>Blocked (needs 4.75★)</td></tr>
           <tr><td>Solid: 30% 5★, 70% 4★ (4.3★)</td><td>25</td><td>50</td><td>Blocked (needs 4.5★)</td><td>—</td></tr>
@@ -1315,7 +1315,7 @@ function bindXpCalc() {
       rows.push(`<tr><td>${r.name}</td><td>${n}</td><td>${binding}</td><td>${weeks < 104 ? Math.round(weeks / 4.35) + " months" : (weeks / 52).toFixed(1) + " years"}</td></tr>`);
     }
     $("#xpOut").innerHTML = `<p class="small">Per quest at home tier: rating factor ${rf.toFixed(2)} × delivery ${tf.toFixed(2)} × access ${af.toFixed(2)}. Satisfaction ${satScore}, on time ${onTime}%.</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Your pace table (scrolls sideways)"><table class="xp-table"><thead><tr><th>Rank</th><th>Total quests</th><th>Gate that decides</th><th>Time at your pace</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Your pace table (scrolls sideways)"><table class="xp-table"><thead><tr><th scope="col">Rank</th><th scope="col">Total quests</th><th scope="col">Gate that decides</th><th scope="col">Time at your pace</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
   };
   f.addEventListener("input", run);
   run();
@@ -1414,7 +1414,7 @@ function render(keepScroll) {
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.07.2";
+  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.07.3";
 
   if (parts[0] === "board") { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
   if (parts[0] === "creators") { renderRosterGrid(); bindToolbar("#rosterTools", "creators", renderRosterGrid); }

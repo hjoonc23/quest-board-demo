@@ -267,13 +267,13 @@ function secSecurity() {
         <div class="field" data-field="code"><label>Current code from your app (needed to make changes) <input name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><p class="err" hidden></p></div>
         <div class="form-actions"><button class="btn" type="submit" data-mfa="regen">New recovery codes</button><button class="btn danger" type="submit" data-mfa="off">Turn off</button></div>
       </form>` : `
-      <button class="btn primary" data-mfa-setup>Set up an authenticator app</button>
+      <button type="button" class="btn primary" data-mfa-setup>Set up an authenticator app</button>
       <div id="mfaSetup"></div>`}
   </div>
   <div class="card">
     <h2>Phone number</h2>
     <p>Used to recover your account if you lose access, and later as a backup sign-in step. Never shown publicly.</p>
-    ${s.phone && s.phoneVerified ? `<p><b>${fmtPhone(s.phone)}</b> <span class="pill ok">Verified</span> <button class="linkbtn" data-phone-remove>Remove</button></p>` : ""}
+    ${s.phone && s.phoneVerified ? `<p><b>${fmtPhone(s.phone)}</b> <span class="pill ok">Verified</span> <button type="button" class="linkbtn" data-phone-remove>Remove</button></p>` : ""}
     <form class="form" id="phoneForm" novalidate>
       ${field(s.phoneVerified ? "Change number" : "Mobile number", `<div class="prefix"><span>+1</span><input name="phone" type="tel" autocomplete="tel-national" inputmode="tel" maxlength="14" placeholder="(707) 555-0123"></div>`, "US numbers only. We'll text a 6-digit code. Message and data rates may apply.", "phone")}
       <button class="btn" type="submit">Send code</button>
@@ -286,14 +286,14 @@ function secSecurity() {
     <ul class="method-list">
       <li><b>Email and password</b><span>${own ? (own.hash ? "On" : "Not set") : "On (demo password)"}</span></li>
       <li><b>Google</b><span>${s.google ? `Linked <span class="pill">Simulated</span>` : "Not linked"}</span>
-        ${s.google ? `<button class="btn small" data-google="unlink" ${own && !own.hash ? "disabled title='Add a password first so you can still sign in'" : ""}>Unlink</button>` : `<button class="btn small" data-google="link">Link Google</button>`}</li>
+        ${s.google ? `<button type="button" class="btn small" data-google="unlink" ${own && !own.hash ? "disabled title='Add a password first so you can still sign in'" : ""}>Unlink</button>` : `<button type="button" class="btn small" data-google="link">Link Google</button>`}</li>
       <li><b>Apple</b><span>Arrives in the test app</span></li>
     </ul>
   </div>
   <div class="card">
     <h2>Where you're signed in</h2>
     <ul class="method-list"><li><b>This device</b><span>${esc(deviceName())} · now</span></li></ul>
-    <button class="btn" data-signout-others>Sign out everywhere else</button>
+    <button type="button" class="btn" data-signout-others>Sign out everywhere else</button>
     <p class="hint">Demo: there are no other devices. In the real app this ends every other session immediately.</p>
   </div>`;
 }
@@ -314,7 +314,7 @@ function secNotifications() {
   return `
   <div class="card">
     <h2>Where we send notifications</h2>
-    <p>Email: <b>${esc(s.notifyEmail || loginEmail())}</b> ${s.notifyEmail ? `<span class="pill ok">Verified</span> <button class="linkbtn" data-notify-reset>Use my sign-in email</button>` : `<span class="muted small">(your sign-in email)</span>`}</p>
+    <p>Email: <b>${esc(s.notifyEmail || loginEmail())}</b> ${s.notifyEmail ? `<span class="pill ok">Verified</span> <button type="button" class="linkbtn" data-notify-reset>Use my sign-in email</button>` : `<span class="muted small">(your sign-in email)</span>`}</p>
     <form class="form" id="notifyEmailForm" novalidate>
       ${field("Send notifications to a different email", `<input name="email" type="email" autocomplete="email" maxlength="254">`, "Useful for a shared inbox like marketing@yourbusiness.com. Sign-in and security emails still go to your sign-in email.", "email")}
       <button class="btn" type="submit">Send code</button>
@@ -325,7 +325,7 @@ function secNotifications() {
   <form class="card form" id="notifyForm">
     <h2>What we send</h2>
     <div class="table-wrap"><table class="xp-table notify-table">
-      <thead><tr><th>Notification</th><th>Email</th><th>Text</th></tr></thead>
+      <thead><tr><th scope="col">Notification</th><th scope="col">Email</th><th scope="col">Text</th></tr></thead>
       <tbody>
         <tr><td>Security alerts (new sign-ins, password or email changes)</td><td><input type="checkbox" checked disabled aria-label="Security alerts by email, always on"></td><td><input type="checkbox" ${txt ? "checked" : ""} disabled aria-label="Security alerts by text"></td></tr>
         ${list.map(([k, l]) => `<tr><td>${l}</td><td><input type="checkbox" name="${k}:email" ${on(k, "email") ? "checked" : ""} aria-label="${l} by email"></td><td><input type="checkbox" name="${k}:text" ${on(k, "text") && txt ? "checked" : ""} ${txt ? "" : "disabled"} aria-label="${l} by text"></td></tr>`).join("")}
@@ -349,8 +349,8 @@ function secBilling() {
   </div>
   <div class="card">
     <h2>Payment method</h2>
-    ${s.card ? `<p><b>${esc(s.card)}</b> <span class="pill">Test card</span> <button class="linkbtn" data-card="remove">Remove</button></p>` : `<p class="muted">None on file.</p>`}
-    <button class="btn" data-card="add">${s.card ? "Replace card" : "Add a card"}</button>
+    ${s.card ? `<p><b>${esc(s.card)}</b> <span class="pill">Test card</span> <button type="button" class="linkbtn" data-card="remove">Remove</button></p>` : `<p class="muted">None on file.</p>`}
+    <button type="button" class="btn" data-card="add">${s.card ? "Replace card" : "Add a card"}</button>
     <p class="hint">In the real app, card details go straight to Stripe in a secure form. GuildPost never sees or stores your card number. Quest funds are charged when you fund a quest, not at sign-up.</p>
   </div>
   <form class="card form" id="billingForm" novalidate>
@@ -370,8 +370,8 @@ function secPayouts() {
   return `
   <div class="card">
     <h2>Where we send your pay</h2>
-    ${s.bank ? `<p><b>${esc(s.bank)}</b> <span class="pill">Test account</span> <button class="linkbtn" data-bank="remove">Remove</button></p>` : `<p class="muted">Not set up yet. You need this before your first payout.</p>`}
-    <button class="btn" data-bank="add">${s.bank ? "Change payout account" : "Set up payouts"}</button>
+    ${s.bank ? `<p><b>${esc(s.bank)}</b> <span class="pill">Test account</span> <button type="button" class="linkbtn" data-bank="remove">Remove</button></p>` : `<p class="muted">Not set up yet. You need this before your first payout.</p>`}
+    <button type="button" class="btn" data-bank="add">${s.bank ? "Change payout account" : "Set up payouts"}</button>
     <p class="hint">In the real app, Stripe collects your bank details and tax information (Form W-9) in a secure form, so GuildPost never stores your bank account or Social Security number. If you're paid above the IRS reporting threshold in a year, you'll receive a 1099 form.</p>
   </div>
   <form class="card form" id="mailingForm" novalidate>
@@ -389,12 +389,12 @@ function secPrivacy() {
   <div class="card">
     <h2>Storage on this device</h2>
     <p>Current choice: <b>${{ all: "All", necessary: "Necessary only", none: "None" }[consent] || "Not chosen"}</b></p>
-    <button class="btn" data-open="cookies">Change storage choices</button>
+    <button type="button" class="btn" data-open="cookies">Change storage choices</button>
   </div>
   <div class="card">
     <h2>Download your data</h2>
     <p>Get a copy of your profile, settings, quests and messages as a file. Passwords, codes and secret keys are left out.</p>
-    <button class="btn" data-export>Download my data (JSON)</button>
+    <button type="button" class="btn" data-export>Download my data (JSON)</button>
   </div>
   <div class="card danger-zone">
     <h2>Delete your account</h2>
@@ -591,9 +591,9 @@ function showRecovery(codes, title) {
     <h2 id="recTitle">${title}</h2>
     <p>Save these recovery codes. If you lose your phone, each one gets you in once. <b>This is the only time we'll show them.</b></p>
     <ul class="codes">${codes.map(c => `<li><code>${c}</code></li>`).join("")}</ul>
-    <div class="form-actions"><button class="btn" data-rec="download">Download</button><button class="btn" data-rec="copy">Copy</button></div>
+    <div class="form-actions"><button type="button" class="btn" data-rec="download">Download</button><button type="button" class="btn" data-rec="copy">Copy</button></div>
     <label class="inline-check"><input type="checkbox" id="recSaved"> <span>I've saved my recovery codes</span></label>
-    <button class="btn primary block" id="recDone" disabled>Done</button></div>`;
+    <button type="button" class="btn primary block" id="recDone" disabled>Done</button></div>`;
   document.body.appendChild(box);
   box.querySelector("#recSaved").addEventListener("change", e => { box.querySelector("#recDone").disabled = !e.target.checked; });
   box.querySelector("#recDone").addEventListener("click", () => { box.remove(); render(true); });

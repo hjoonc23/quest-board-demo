@@ -101,7 +101,7 @@ function setErrors(form, errs) {
 
 /* ---------- pages ---------- */
 function pageJoin() {
-  if (!isGuest()) return `<div class="wrap page narrow"><div class="card center"><h1>You're signed in</h1><p>Sign out first to create another account.</p><button class="btn" data-signout>Sign out</button></div></div>`;
+  if (!isGuest()) return `<div class="wrap page narrow"><div class="card center"><h1>You're signed in</h1><p>Sign out first to create another account.</p><button type="button" class="btn" data-signout>Sign out</button></div></div>`;
   return `
   <div class="wrap page auth">
     <div class="page-head center"><h1>Join GuildPost</h1><p class="greet">Choose the account that fits. Each email can hold one account.</p></div>
