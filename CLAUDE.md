@@ -3,6 +3,10 @@
 Standing context for every Claude Code session in this repo. If this file and a newer
 message from Joon disagree, Joon wins. Update this file when a decision changes.
 
+**Start of every session:** after this file, read `HANDOFF.md` in the repo root if it
+exists. It holds only the current task (written by `/handoff`, overwritten each time, not
+committed). Standing rules stay here; if the two conflict, ask Joon.
+
 ## What this is
 GuildPost (working name) is a UGC quest board: verified local businesses post paid content
 "quests", and verified creators take them on and rank up through a guild-style tier system.
