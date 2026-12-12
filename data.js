@@ -83,7 +83,7 @@ const INFO = {
   hashtags: "Choose the hashtags you need, let the creator pick their own, or both. Write them with or without #, separated by spaces or commas. The #ad or Paid Partnership label is always required on top of these.",
   tagbiz: "Whether the creator must tag or @mention your business account in the post. Add the handle so creators get it right.",
   templates: "Save any quest as a template to reuse it. A template keeps the requirements, deliverables, checklist, tags, pay and terms. Dates are cleared, and the fields that usually change are highlighted so you check them before posting.",
-  payvis: "Every verified creator: anyone with a verified ID sees the pay, so creators below the tier can see what they're working toward. Only creators who qualify: creators who can't take this quest see the rest of the brief but not the pay. Other businesses see the pay only on quests shown to every verified creator, and only if you let them see your quests at all (Settings > Privacy & data).",
+  payvis: "Every verified creator: anyone with a verified ID sees the pay, so creators below the tier can see what they're working toward. Only creators who qualify: creators who can't take this quest see the rest of the brief but not the pay. Other businesses never see your pay, whichever you choose.",
   satisfaction: "Average of your last 50 ratings (or all, if fewer) × 20. A 4.5-star average is 90. Ratings under dispute don't count until resolved. It's a gate for ranking up, separate from XP."
 };
 

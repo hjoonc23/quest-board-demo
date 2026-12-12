@@ -125,9 +125,9 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
     (seeing higher-tier pay motivates ranking up). For the real app: enforce on the server, plus view logs.
   - **Directory settings grid** (Joon, 2026-12-13; built in v0.07.5): rows List my business, Category, Town,
     Active quests; columns Creators, Other businesses; all off by default; details disabled until that column's
-    List is on; Active quests for creators is "Always shown"; live preview under the grid. Claude's choices, not
-    confirmed: other businesses see pay only on quests set to "every verified creator"; the homepage sample quest
-    card stays for guests. Proposed, not decided: per-quest invite-only for any tier.
+    List is on; Active quests for creators is "Always shown"; live preview under the grid. Other businesses never
+    see any quest's pay (Joon, 2026-12-13). Claude's choice, not confirmed: the homepage sample quest card stays
+    for guests. Open (Joon, 2026-12-13): a stronger way to keep pay private to real creators. Proposed, not decided: per-quest invite-only for any tier.
   - Desktop top bar: +, profile and menu are matching circles that grow on hover with a
     drop-down label; menu is a wine circle whose lines turn into an X when opened.
 

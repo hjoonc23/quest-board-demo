@@ -24,8 +24,8 @@ explicit OK (remove HANDOFF.md first).
   Targeted Playwright checks (guest, c4 before/after verify, c1 on q8, b1 board/grid/save) all pass; no 390px overflow.
 
 ## Not done (in order)
-1. Ask Joon about Claude's choices: other businesses see pay only on "every verified creator" quests; the
-   homepage sample quest card stays for guests; side panel still lists requirements for unverified creators.
+1. Joon decided other businesses never see pay (built), and wants a stronger way to keep pay private to real
+   creators: options proposed in chat, awaiting choice. Still to ask: the homepage sample quest card stays for guests; side panel still lists requirements for unverified creators.
 2. `/simplify`, `/code-review`, screenshots in the PR description, `git rm HANDOFF.md`, merge OK.
 3. Later, separate PRs: per-quest invite-only for any tier; "Quests posted" stat on business profiles for other
    businesses; guests can still open `#/creator/<id>` by address.

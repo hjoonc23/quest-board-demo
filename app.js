@@ -262,8 +262,7 @@ function eligibility(c, q, ignoreTiming) {
    - Each quest's business picks who sees the pay: every verified creator ("all"), or only
      creators who qualify for it ("qualifying").
    - Other businesses see a business's live quests only if it chose that in Settings >
-     Privacy & data (Directory grid, "Active quests" row). Proposed choice, not confirmed:
-     other businesses see the pay only on quests set to "all".
+     Privacy & data (Directory grid, "Active quests" row), and never see the pay (Joon, 2026-12-13).
    In the real app the server would enforce all of this; here it only changes what's drawn. */
 const idPending = () => { const c = me(); return !!c && c.idVerified !== true; };
 function seesQuest(q) {
@@ -274,12 +273,13 @@ function seesQuest(q) {
 const seesBrief = q => seesQuest(q) && !idPending();
 function seesPay(q) {
   if (!seesBrief(q)) return false;
-  if (ownsQuest(q) || q.payVisibility !== "qualifying") return true;
+  if (ownsQuest(q)) return true;
   const c = me();
-  return !!c && eligibility(c, q, true).ok;
+  if (!c) return false; // other businesses never see pay
+  return q.payVisibility !== "qualifying" || eligibility(c, q, true).ok;
 }
 /* Short line shown where the pay would be. */
-const payHiddenText = q => idPending() ? "Verify your ID to see the pay" : "Pay shown to creators who qualify";
+const payHiddenText = q => isBiz() ? "Pay is shown only to creators" : idPending() ? "Verify your ID to see the pay" : "Pay shown to creators who qualify";
 const everyone = () => CREATOR_POOL.concat(FEATURED_CREATORS.map(c => creator(c.id)));
 function qualified(q) {
   const out = { total: 0, home: 0, step: 0, stretch: 0 };
@@ -664,7 +664,7 @@ function questBody(q) {
   </div>
   <div class="card">
     <h2>Payment ${aka("Bounty")}</h2>
-    ${!seesPay(q) && seesQuest(q) ? `<p>${payHiddenText(q)}. ${isBiz() ? "This business shows the pay only to creators who qualify for the quest." : "You'll see it here if you qualify for this quest."}</p>` : `
+    ${!seesPay(q) && seesQuest(q) ? `<p>${payHiddenText(q)}. ${isBiz() ? "Other businesses never see a quest's pay." : "You'll see it here if you qualify for this quest."}</p>` : `
     <dl class="facts">
       <dt>Pay model</dt><dd>${payModelLabel(q.pay.model)}</dd>
       <dt>Base payment</dt><dd>${q.pay.base ? money(q.pay.base) + " per creator" : "None (bonus only)"}</dd>
