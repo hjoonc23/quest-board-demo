@@ -16,7 +16,7 @@ money, uploads or servers. The real app (later) will be a separate build.
 
 - Live: https://justinchun.me/quest-board-demo/ (GitHub Pages from `main`, repo root)
 - Previous version kept at `v0.01/`. Current version is in `README.md` and the `?v=` tags
-  (main is v0.07.3 as of 2026-12-12, once its PR merges). Work goes in through PRs; check `git log` for the latest.
+  (main is v0.07.4 as of 2026-12-13, once its PR merges). Work goes in through PRs; check `git log` for the latest.
 - The decision log (`UGC-Quest-App-Brief.md`) is not in this repo. If a decision needs
   checking, ask Joon to attach it rather than guessing.
 
@@ -92,6 +92,15 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
     slides away on scroll down and back on scroll up; accounting exports use the Period only, whole account,
     signed from the GuildPost balance's side, "Advertising & marketing" as the suggested category,
     businesses only for now.
+  - **Tier wording** (Joon, 2026-12-13): the letter comes first, "B Tier", "S Tier", everywhere.
+  - **Menu order** (Joon, 2026-12-13): Home, Quest Board, Creators, Favorites, Plan a quest (merchants),
+    Reports, Display; an icon on every item. Guide is in the footer only (Claude suggested not putting it in
+    Settings, since it's reference reading, not a setting; not confirmed by Joon).
+  - **Settings order** (Joon, 2026-12-13): Account, Sign-in & security, Billing & plan (creators: Payouts &
+    tax), Notifications, Display; Privacy & data kept last (Claude's choice, not in Joon's list).
+    Dashboard card settings live in Settings > Display; the Dashboard's Customize links there.
+  - **Directory** (open): Joon likes one Directory (Creators + Businesses tabs) instead of "Creators";
+    who can see whom is still being decided.
   - Desktop top bar: +, profile and menu are matching circles that grow on hover with a
     drop-down label; menu is a wine circle whose lines turn into an X when opened.
 

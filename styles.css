@@ -808,9 +808,10 @@ fieldset.bare { border: 0; margin: 0; padding: 0; min-width: 0; display: content
 body.menu-open .profile-btn::after { opacity: 0 !important; }
 @keyframes drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 body.is-user .menu-panel a.user-only { display: flex !important; }
-.menu-panel a.menu-fav::before, .menu-panel a.menu-display::before { display: inline-grid; place-items: center; width: 1.5rem; margin-right: .5rem; color: var(--wine); }
-.menu-panel a.menu-fav::before { content: "♥"; }
-.menu-panel a.menu-display::before { content: "◐"; }
+/* Menu icons: one line icon per item, the same size as the gold + on Plan a quest. */
+.menu-panel .mi { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: .5rem; color: var(--wine); flex-shrink: 0; }
+.menu-panel .mi svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu-panel .mi svg .fill { fill: currentColor; stroke: none; }
 @media (min-width: 861px) {
   .menu-panel[data-mode="top"] { top: var(--menu-top, 5rem); right: var(--menu-right, 1.25rem); bottom: auto; left: auto; width: 18rem; max-height: calc(100dvh - var(--menu-top, 5rem) - 1rem); border-radius: 1.1rem .4rem 1.1rem 1.1rem; transform-origin: top right; animation: drop .15s ease-out; }
   .menu-panel[data-mode="top"] .menu-viewas { display: none; } /* the top bar already has it */
@@ -938,7 +939,6 @@ fieldset.check-me { border-radius: .75rem; }
 /* High contrast on dark */
 .theme-dark.a11y-hc { --ink: #fff; --mute: #e6e6e6; --line: #9a9a9a; --paper: #000; --paper-2: #1a1a1a; --white: #0d0d0d; --wine: #ffc2dc; --gold-text: #ffd76a; }
 .theme-dark.a11y-hc .lead, .theme-dark.a11y-hc .cookie-opts { color: #fff; }
-.menu-panel a.menu-display::before { content: ""; width: .95rem; height: .95rem; margin: 0 .78rem 0 .28rem; border: 2px solid currentColor; border-radius: 50%; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
 /* Sign out reads as a button, not a footnote */
 .menu-status .menu-signout { margin-left: .5rem; border: 1.5px solid var(--line); border-radius: .6rem; padding: .35rem .8rem; color: var(--wine); font-weight: 600; text-decoration: none; }
 .menu-status .menu-signout:hover { border-color: var(--wine); background: var(--paper-2); }
@@ -1153,13 +1153,11 @@ fieldset.check-me { border-radius: .75rem; }
 .home-facts li b { text-align: right; }
 .home-note { margin: .25rem 0 0; }
 .home-more { margin-top: auto; padding-top: .6rem; font-weight: 600; align-self: flex-start; min-height: 1.75rem; }
-.home-edit { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.15rem; margin-bottom: 1rem; box-shadow: var(--shadow); max-width: 34rem; }
-.home-edit h2 { font-size: 1.05rem; margin: 0 0 .2rem; }
-.home-edit .corner-list { margin: .75rem 0 .6rem; }
-.home-edit .corner-list li { grid-template-columns: 1fr auto; }
-.home-edit .cl-tools { grid-column: auto; }
-.home-edit .home-hide { min-height: 2.25rem; }
-.home-edit .form-actions { margin-top: .75rem; }
+#dashboard .corner-list { margin: .75rem 0 .6rem; }
+#dashboard .corner-list li { grid-template-columns: 1fr auto; }
+#dashboard .cl-tools { grid-column: auto; }
+#dashboard .home-hide { min-height: 2.25rem; }
+#dashboard .form-actions { margin-top: .75rem; }
 @media (max-width: 520px) {
   .home-head { align-items: flex-start; }
   .home-actions { width: 100%; }

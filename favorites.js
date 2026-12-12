@@ -33,7 +33,7 @@ function pageFavorites() {
       ${cs.length ? `<div class="grid">${cs.map(c => { const st = standing(c); return `
         <div class="card fav-card">
           <a class="fav-card-link" href="#/creator/${c.id}">${faceFor(c, 56)}<div><h2 class="rc-title">${esc(c.name)}</h2><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
-          <p class="small"><b>${st.rank.name}</b> · tier ${st.rank.tier} · ${c.questsDone} quests · ${c.questsDone ? c.rating.toFixed(1) + "★" : "new"}</p></div></a>
+          <p class="small"><b>${st.rank.name}</b> · ${st.rank.tier} Tier · ${c.questsDone} quests · ${c.questsDone ? c.rating.toFixed(1) + "★" : "new"}</p></div></a>
           ${favButton("creator:" + c.id, true)}
         </div>`; }).join("")}</div>
         <p><a href="#/creators?fav=on">Filter the Creators page to your favorites</a></p>`
