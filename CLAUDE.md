@@ -6,8 +6,7 @@ message from Joon disagree, Joon wins. Update this file when a decision changes.
 **Start of every session:** after this file, read `HANDOFF.md` in the repo root if it
 exists. It holds only the current task (written by `/handoff`, overwritten each time) and
 is **committed on the working branch** so cloud/phone sessions get it. The repo is public:
-no secrets, tokens, personal data or private business details in it. Don't merge it to
-`main` unless Joon asks. Standing rules stay here; if the two conflict, ask Joon.
+no secrets, tokens, personal data or private business details in it. Standing rules stay here; if the two conflict, ask Joon.
 
 ## What this is
 GuildPost (working name) is a UGC quest board: verified local businesses post paid content
