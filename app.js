@@ -1407,12 +1407,14 @@ function render(keepScroll) {
   if (html === "") return;
   $("#app").innerHTML = html;
   const section = "#/" + (parts[0] || "");
+  // Signed in, the menu's Home goes to the dashboard. The logo always goes to the homepage (#/).
+  $$("a[data-home]").forEach(a => a.setAttribute("href", isGuest() ? "#/" : "#/dashboard"));
   $$(".nav-desktop a, .menu-panel a").forEach(a => {
     const on = a.getAttribute("href") === section;
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.06";
+  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.07";
 
   if (parts[0] === "board") { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
   if (parts[0] === "creators") { renderRosterGrid(); bindToolbar("#rosterTools", "creators", renderRosterGrid); }
