@@ -108,9 +108,10 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
     replaces "Creators". Who sees whom: merchants see creators (rank, quest clearance, niches, rough area,
     sample work, rating; never earnings). Creators see businesses (name, category, town; no spend or budgets).
     Creators see other creators as profiles only (no earnings, no list of businesses worked with), with a
-    "hide me from other creators" switch; merchants always see every creator. Merchants see other merchants
-    by name and category only, no activity, and only businesses that choose to be listed. Guests: no
-    directory. Open: whether the business's listing choice also hides it from creators, and its default.
+    "hide me from other creators" switch; merchants always see every creator. Businesses are listed only if they
+    opt in, and the choice applies to everyone (creators and merchants); listed businesses show very limited
+    information (merchants never see another business's activity), and "segment" visibility is opt-in too.
+    Guests: no directory. Open: what "segment" means (business category, or which user groups can see it).
   - Desktop top bar: +, profile and menu are matching circles that grow on hover with a
     drop-down label; menu is a wine circle whose lines turn into an X when opened.
 
