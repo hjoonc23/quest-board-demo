@@ -14,6 +14,12 @@ const isFav = key => !isGuest() && myFavs().includes(key);
 /* Only the other account type can be favorited: businesses save creators, creators save businesses. */
 const canFav = key => (isBiz() && key.startsWith("creator:")) || (viewAs.type === "creator" && key.startsWith("business:"));
 
+/* TEST ONLY (do not merge): a small helper with deliberate mistakes, to check the Claude review. */
+function favSummary(name) {
+  const n = myFavs().length - 1;
+  return `<p>${name} has ${n} favorites</p>`;
+}
+
 function favButton(key, compact) {
   if (!canFav(key)) return "";
   const on = isFav(key);
