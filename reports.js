@@ -297,15 +297,15 @@ const tile = (label, value, extra = "") => `<div class="stat dash-stat"><small>$
 const sumTile = (label, key, t, p, st, upGood) => tile(label, t[key], p ? deltaLine(t[key], p[key], st, upGood) : "");
 const prevNote = (p, key) => p ? ` <span class="muted">(${money(p[key])} in the comparison)</span>` : "";
 
-/* The shared filter row. It drives the summary and cost reports; snapshots ignore it. */
-function filterRow(st, appliesTo) {
+/* The shared filter row. It drives the summary and cost reports; on the other tabs only the export buttons show. */
+function filterRow(st, appliesTo, on = true) {
   const sel = (name, label, opts, value, extra = "") => `<label class="dash-field"><span>${label}${extra}</span><select data-dash-param="${name}">${opts}</select></label>`;
   const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
   const byOpts = `<option value="">${st.side === "business" ? "All quests" : "All businesses"}</option>` +
     byOptions(st.allRows, st.side).map(([g, list]) => list.length ? `<optgroup label="${g}">${list.map(([v, l]) => opt(v, l, st.by)).join("")}</optgroup>` : "").join("");
   return `
-  <div class="dash-filters" role="group" aria-labelledby="dash-filters-h">
-    <h2 class="sr-only" id="dash-filters-h">Report filters</h2>
+  <div class="dash-filters${on ? "" : " snap"}" role="group" aria-labelledby="dash-filters-h">
+    <h2 class="sr-only" id="dash-filters-h">Report filters and export</h2>
     ${sel("period", "Period", Object.entries(PERIODS).map(([v, l]) => opt(v, l, st.period)).join(""), st.period)}
     ${sel("compare", "Compare with", Object.entries(COMPARES).map(([v, l]) => opt(v, l, st.compare)).join(""), st.compare)}
     ${sel("by", "Filter by", byOpts, st.by)}
@@ -468,7 +468,14 @@ document.addEventListener("focusin", e => { const p = e.target.closest && e.targ
 document.addEventListener("focusout", e => { const p = e.target.closest && e.target.closest(".dash-lineplot"); if (p) lineHide(p.closest(".dash-line")); });
 
 const dashNote = `<p class="notice-soft dash-note small"><b>Proposed reports, sample figures.</b> These reports are a proposal, and every amount here is fictional demo data. Plan and service fees haven't been set, so they aren't included. Quests you move along in the workroom are added, dated today.</p>`;
-const sectionNav = items => `<nav class="dash-nav" aria-label="Dashboard sections">${items.map(([id, label]) => `<a href="#/dashboard" data-scroll="#${id}">${label}</a>`).join("")}</nav>`;
+/* Tabs: one report at a time, so phones don't face one long scroll. The open tab is kept in the
+   address (?tab=...), so it survives a filter change and can be bookmarked. Printing shows them all. */
+function dashTabs(params, items) {
+  const active = items.some(t => t.key === params.get("tab")) ? params.get("tab") : items[0].key;
+  const nav = `<div class="dash-tabs" role="tablist" aria-label="Reports">${items.map(t => `<button type="button" role="tab" id="tab-${t.key}" aria-controls="panel-${t.key}" aria-selected="${t.key === active}" tabindex="${t.key === active ? 0 : -1}" data-dash-tab="${t.key}" data-filters="${t.filters ? 1 : 0}">${t.label}</button>`).join("")}</div>`;
+  const panel = key => `class="dash-section" role="tabpanel" id="panel-${key}" aria-labelledby="tab-${key}" tabindex="0"${key === active ? "" : " hidden"}`;
+  return { nav, panel, filtersOn: items.find(t => t.key === active).filters };
+}
 
 /* ---------- Business dashboard ---------- */
 function bizDashboard(b, params) {
@@ -512,6 +519,7 @@ function bizDashboard(b, params) {
   };
   const perPiece = list => { const c = list.reduce((s, x) => s + x.cash, 0), n = list.reduce((s, x) => s + x.pieces, 0); return n ? Math.round(c / n) : null; };
   const costRows = costFor(rg), cpp = perPiece(costRows), cppPrev = cmp ? perPiece(costFor(cmp)) : null;
+  const tabs = dashTabs(params, [{ key: "spend", label: "Spend", filters: true }, { key: "held", label: "Funds held" }, { key: "cost", label: "Cost per quest", filters: true }]);
 
   return `
   <div class="wrap page dash">
@@ -522,10 +530,10 @@ function bizDashboard(b, params) {
       <p class="greet">What your creator content costs, and where your money is right now.</p>
     </div>
     ${dashNote}
-    ${sectionNav([["dash-spend", "Spend"], ["dash-held", "Funds held"], ["dash-cost", "Cost per quest"]])}
-    ${filterRow(st, "Spend summary and Cost per quest")}
+    ${tabs.nav}
+    ${filterRow(st, "the Spend and Cost per quest tabs", tabs.filtersOn)}
 
-    <section class="dash-section" id="dash-spend" tabindex="-1" aria-labelledby="h-spend">
+    <section ${tabs.panel("spend")}>
       <div class="dash-head"><h2 id="h-spend">Spend summary</h2></div>
       <p class="muted small">${PERIODS[st.period]}, ${rangeLabel(rg)}. Counted when money reaches the creator.</p>
       <div class="stats dash-stats">
@@ -542,7 +550,7 @@ function bizDashboard(b, params) {
       ${trendChart(st, ["base", "bonus", "killFee"], "Paid to creators")}
     </section>
 
-    <section class="dash-section" id="dash-held" tabindex="-1" aria-labelledby="h-held">
+    <section ${tabs.panel("held")}>
       <div class="dash-head"><h2 id="h-held">Funds held and committed ${info("held")}</h2></div>
       <p class="muted small">As of today, ${shortDate(now)}. Not affected by the filters.</p>
       <div class="stats dash-stats">
@@ -558,7 +566,7 @@ function bizDashboard(b, params) {
       </table></div>` : `<p class="muted">Nothing is held right now.</p>`}
     </section>
 
-    <section class="dash-section" id="dash-cost" tabindex="-1" aria-labelledby="h-cost">
+    <section ${tabs.panel("cost")}>
       <div class="dash-head"><h2 id="h-cost">Cost per quest ${info("costPerPiece")}</h2></div>
       <p class="muted small">${PERIODS[st.period]}, ${rangeLabel(rg)}. Quests with at least one creator's work finished.${cpp != null ? ` Overall: <b>${money(cpp)}</b> per usable piece${cmp ? (cppPrev != null ? ` (${money(cppPrev)} in the comparison)` : " (no finished quests in the comparison)") : ""}.` : ""}</p>
       ${costRows.length ? `
@@ -616,6 +624,7 @@ function creatorDashboard(c, params) {
   const tot = taxRows.reduce((s, [, x]) => ({ cash: s.cash + x.cash, credit: s.credit + x.credit, payments: s.payments + x.payments }), { cash: 0, credit: 0, payments: 0 });
   const th = TAX_THRESHOLDS[year], hs = historyStart(now);
   const partialYear = year === hs.getFullYear() && hs.getMonth() > 0;
+  const tabs = dashTabs(params, [{ key: "earn", label: "Earnings", filters: true }, { key: "payouts", label: "Payouts" }, { key: "tax", label: "Tax summary" }]);
 
   return `
   <div class="wrap page dash">
@@ -626,10 +635,10 @@ function creatorDashboard(c, params) {
       <p class="greet">What you've earned, what's on its way, and what to hand your tax preparer.</p>
     </div>
     ${dashNote}
-    ${sectionNav([["dash-earn", "Earnings"], ["dash-payouts", "Payouts"], ["dash-tax", "Tax summary"]])}
-    ${filterRow(st, "Earnings summary")}
+    ${tabs.nav}
+    ${filterRow(st, "the Earnings tab", tabs.filtersOn)}
 
-    <section class="dash-section" id="dash-earn" tabindex="-1" aria-labelledby="h-earn">
+    <section ${tabs.panel("earn")}>
       <div class="dash-head"><h2 id="h-earn">Earnings summary</h2></div>
       <p class="muted small">${PERIODS[st.period]}, ${rangeLabel(rg)}. Counted when the money is paid out to you.</p>
       <div class="stats dash-stats">
@@ -646,7 +655,7 @@ function creatorDashboard(c, params) {
       ${trendChart(st, ["base", "bonus", "killFee"], "Cash earned")}
     </section>
 
-    <section class="dash-section" id="dash-payouts" tabindex="-1" aria-labelledby="h-pay">
+    <section ${tabs.panel("payouts")}>
       <div class="dash-head"><h2 id="h-pay">Payout status ${info("payoutStages")}</h2></div>
       <p class="muted small">As of today, ${shortDate(now)}. Not affected by the filters.</p>
       <div class="stats dash-stats">
@@ -669,7 +678,7 @@ function creatorDashboard(c, params) {
       </table></div>` : `<p class="muted">No payments yet.</p>`}
     </section>
 
-    <section class="dash-section" id="dash-tax" tabindex="-1" aria-labelledby="h-tax">
+    <section ${tabs.panel("tax")}>
       <div class="dash-head"><h2 id="h-tax">Year-end tax summary ${info("taxForms")}</h2>
         ${years.length > 1 ? `<label class="dash-field"><span>Tax year</span><select data-dash-param="year">${years.map(y => `<option ${y === year ? "selected" : ""}>${y}</option>`).join("")}</select></label>` : ""}</div>
       <p class="muted small">${year}${year === now.getFullYear() ? " so far" : ""}, by the date each payment reached you. Uses the tax year, not the filters.${partialYear ? ` The sample history starts in ${hs.toLocaleDateString("en-US", { month: "long", year: "numeric" })}, so this year is incomplete.` : ""}</p>
@@ -766,6 +775,31 @@ document.addEventListener("click", e => {
     download(`guildpost-demo-income-${year}.csv`, taxCsv(creator(viewAs.id), year));
     toast("Downloaded your income summary");
   }
+});
+
+/* Switching tabs shows one panel and hides the rest, without redrawing the page. */
+function showTab(btn, focus) {
+  const list = btn.closest("[role=tablist]");
+  list.querySelectorAll("[role=tab]").forEach(t => {
+    const on = t === btn;
+    t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  });
+  document.querySelector(".dash-filters")?.classList.toggle("snap", btn.dataset.filters !== "1");
+  const p = new URLSearchParams(location.hash.split("?")[1] || "");
+  p.set("tab", btn.dataset.dashTab);
+  history.replaceState(null, "", "#/dashboard?" + p.toString());
+  if (focus) btn.focus();
+}
+document.addEventListener("click", e => { const t = e.target.closest("[data-dash-tab]"); if (t) showTab(t); });
+document.addEventListener("keydown", e => {
+  const t = e.target.closest && e.target.closest("[data-dash-tab]");
+  if (!t) return;
+  const all = [...t.parentNode.children], i = all.indexOf(t);
+  const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+  if (next == null) return;
+  e.preventDefault();
+  showTab(all[(next + all.length) % all.length], true);
 });
 
 /* Filter and year pickers rewrite the address, so a view can be bookmarked or shared. */

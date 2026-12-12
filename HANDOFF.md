@@ -19,6 +19,7 @@ Joon treats the draft dashboards as a sketch to react to. Finished = he has appr
   - Exports: **Report (PDF)** = print stylesheet plus `window.print()` (print-only header with filters and date, footnotes with assumptions, table views opened while printing). **Data (CSV)** = summary of both periods, then one row per payment, tagged "This period" or "Comparison".
   - Sample history extended to 36 months, filled newest month first so creators with few quests appear recently.
 - After PR #7 and #8: merged main into this branch, followed CLAUDE.md (business screens say "creator", proposal labels, auto-approve wording, 24px tap targets), added `dashboard` to `.github/qa/check.js`, updated the CLAUDE.md repo map and current-task note, and README "What's new in v0.07".
+- Tabs (Joon asked, 2026-12-12, for phones): each dashboard shows one report at a time via ARIA tabs (`dashTabs`/`showTab` in `reports.js`, `?tab=` in the address). The filter pickers hide on snapshot tabs (Funds held, Payouts, Tax summary); export stays. Print shows every panel. Tabs on all screen sizes (Claude's choice, not confirmed).
 - Nothing is on main; no PR is open.
 
 ## Not done (in order)
@@ -62,6 +63,7 @@ All on 2026-12-12, local server, preinstalled Chromium via Playwright:
 - Repo QA (`.github/qa/check.js`) against a main baseline: "no new problems" (100 page views; 8 already on main).
 - Extra axe + HTML check on comparison views (YTD vs last YTD; MTD vs previous; last 6 vs previous with a filter), business and creator, light and dark, 1440 and 390 wide: 0 axe violations, no JS errors, no overflow. Only remaining HTML item is the shared tier badge's `aria-label` (also on main).
 - 390px phone: no tap target under 24px.
+- Tabs: phone page height 3996→2116 px (business), 4253→2116 px (creator, Earnings tab). Click, arrow keys, Home/End and wrap work; a filter change keeps the open tab; print shows all panels. axe on all six tabs, light and dark, 390 and 1440: only the known `.logo` item from main; no JS errors, no overflow.
 
 ## Not checked
 - The live site (not on main; this session can't reach justinchun.me).

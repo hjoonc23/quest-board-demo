@@ -15,6 +15,7 @@ The name GuildPost is likely but still needs a trademark check.
 - **Comparisons:** each number tile shows the change, such as "▲ +$2,104 (+25%) vs same period last year". Periods that end today compare the same number of days. A change from $0 says "new" instead of a percentage. Rising earnings show green and falling red for creators; business spend stays neutral; arrows and signs carry the meaning, so color isn't needed.
 - **Charts:** with a comparison, or for a one-month period, a running-total line chart (this period solid, the comparison dashed, both labeled; hover, tap or arrow keys read each day). Otherwise monthly columns. Every chart has a table view, with the comparison month and the change.
 - **Export:** **Report (PDF)** prints a clean report (use the browser's Save as PDF) with the filters, tiles, chart, tables and notes on the demo's assumptions. **Data (CSV)** downloads both periods' totals and every payment behind them, for Excel, Google Sheets or accounting tools.
+- **Tabs:** each dashboard shows one report at a time (businesses: Spend, Funds held, Cost per quest; creators: Earnings, Payouts, Tax summary), so phones don't face one long scroll. The open tab is saved in the address. The filters only appear on the tabs they change; the PDF still prints every report.
 - Demo assumptions, all to be decided: bonus results are tracked for 60 days after approval, and base pay is released 3 days after approval.
 
 ## v0.06.5

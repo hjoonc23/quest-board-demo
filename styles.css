@@ -989,9 +989,14 @@ fieldset.check-me { border-radius: .75rem; }
 
 /* ============ Dashboard and financial reports (v0.07) ============ */
 .dash-note { padding: .7rem .9rem; border: 1px solid #ecd9a8; border-radius: var(--radius-sm); margin-bottom: 1rem; }
-.dash-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; }
-.dash-nav a { padding: .35rem .8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--wine); text-decoration: none; font-size: .88rem; font-weight: 600; }
-.dash-nav a:hover, .dash-nav a:focus-visible { border-color: var(--wine); }
+/* Report tabs: equal-width segments; the open one is filled wine. */
+.dash-tabs { display: flex; gap: .25rem; padding: .25rem; margin-bottom: 1rem; background: var(--white); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
+.dash-tabs [role=tab] { flex: 1 1 0; min-height: 2.75rem; padding: .4rem .75rem; border: 0; border-radius: 999px; background: none; color: var(--wine); font: inherit; font-size: .92rem; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.dash-tabs [role=tab][aria-selected=false]:hover { background: var(--paper-2); }
+.dash-tabs [role=tab][aria-selected=true] { background: var(--wine-fill); color: #fff; }
+.dash-tabs [role=tab]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.dash-filters.snap .dash-field, .dash-filters.snap .dash-applies, .dash-filters.snap .dash-short { display: none; }
+.dash-filters.snap { padding: .6rem 1rem; }
 .dash-section { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.25rem; box-shadow: var(--shadow); }
 .dash-section:focus { outline: none; }
 .dash-section h3 { font-size: 1rem; margin: 1.25rem 0 .25rem; }
@@ -1088,8 +1093,9 @@ fieldset.check-me { border-radius: .75rem; }
 @media print {
   @page { margin: 14mm; }
   .demo-banner, .topbar, .footer, .fab-layer, .fab-stack, .menu-panel, .a11y-panel, .cookie-panel, .toast,
-  .dash-nav, .dash-filters, .dash-note, .info-wrap, .dash-details summary, .dash-tip, .dash-cross, [data-tax-csv], .skip-link { display: none !important; }
+  .dash-tabs, .dash-filters, .dash-note, .info-wrap, .dash-details summary, .dash-tip, .dash-cross, [data-tax-csv], .skip-link { display: none !important; }
   .print-only { display: block !important; }
+  .dash-section[hidden] { display: block !important; } /* the PDF holds every tab */
   body { background: #fff; color: #000; font-size: 10.5pt; }
   .wrap { width: auto !important; max-width: none !important; }
   .dash-print-head { border-bottom: 1px solid #999; margin-bottom: 10pt; padding-bottom: 6pt; }
