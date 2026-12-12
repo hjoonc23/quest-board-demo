@@ -16,7 +16,7 @@ money, uploads or servers. The real app (later) will be a separate build.
 
 - Live: https://justinchun.me/quest-board-demo/ (GitHub Pages from `main`, repo root)
 - Previous version kept at `v0.01/`. Current version is in `README.md` and the `?v=` tags
-  (main is v0.07.1 as of 2026-12-12). Work goes in through PRs; check `git log` for the latest.
+  (main is v0.07.2 as of 2026-12-12, once its PR merges). Work goes in through PRs; check `git log` for the latest.
 - The decision log (`UGC-Quest-App-Brief.md`) is not in this repo. If a decision needs
   checking, ask Joon to attach it rather than guessing.
 
