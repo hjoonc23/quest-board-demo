@@ -251,7 +251,7 @@ function byOptions(rows, side) {
   if (side === "business") {
     const tiers = [...new Set(rows.map(r => r.quest.tier))].sort((a, z) => TIERS.indexOf(a) - TIERS.indexOf(z));
     const cs = [...new Set(rows.map(r => r.creatorId).filter(Boolean))].map(id => creator(id)).sort((a, z) => a.name.localeCompare(z.name));
-    return [["Tier", tiers.map(t => [`tier:${t}`, `Tier ${t} quests`])],
+    return [["Tier", tiers.map(t => [`tier:${t}`, `${t} Tier quests`])],
       ["Creator", cs.map(c => [`creator:${c.id}`, c.name]).concat(rows.some(r => !r.creatorId) ? [["creator:other", "Other creators"]] : [])]];
   }
   const bs = [...new Set(rows.map(r => r.quest.businessId))].map(findBiz).sort((a, z) => a.name.localeCompare(z.name));
@@ -948,8 +948,8 @@ function pageReports(params) {
 /* ============================================================
    Dashboard (#/dashboard): the short version. One card per report, with
    the headline numbers and a link into the full report. Each person picks
-   which cards to show and in what order, like the corner lists in
-   Settings > Display. Saved in qb_dashboard (only with "Allow all" storage).
+   which cards to show and in what order, in Settings > Display (like the
+   corner lists there). Saved in qb_dashboard (only with "Allow all" storage).
    ============================================================ */
 const HOME_CARDS = {
   business: { spend: "Spend", held: "Funds held", cost: "Cost" },
@@ -1014,12 +1014,15 @@ function creatorHomeCard(key, c, rows, st) {
     `<p class="muted small home-note">All of it is taxable, with or without a form.${th ? ` The ${y} Form 1099-NEC threshold is ${money(th.nec)}.` : ""}</p>`, "Year-end tax summary");
 }
 
-/* The "Customize" panel: the same list, arrow and add controls as Settings > Display. */
-function homeEditor(side, shown) {
-  const names = HOME_CARDS[side], others = Object.keys(names).filter(k => !shown.includes(k));
-  return `<div class="home-edit" id="home-edit" hidden>
-    <h2 class="h3">Choose what you see at a glance</h2>
-    <p class="muted small">Show the cards you want to focus on, in the order you want them. The full reports stay one tap away.</p>
+/* Dashboard settings, shown in Settings > Display (Joon, 2026-12-12): the same list, arrow and add
+   controls as the button corners there. The Dashboard's "Customize" link jumps here. */
+function dashSettingsCard() {
+  if (isGuest()) return "";
+  const side = isBiz() ? "business" : "creator", names = HOME_CARDS[side], shown = homeCards(side);
+  const others = Object.keys(names).filter(k => !shown.includes(k));
+  return `<div class="card" id="dashboard">
+    <h2>Dashboard</h2>
+    <p class="muted small">Choose the cards on your <a href="#/dashboard">dashboard</a> and their order. The full reports stay one tap away.</p>
     ${shown.length ? `<ol class="corner-list">${shown.map((k, i) => `
       <li><span class="cl-name">${names[k]}</span>
         <span class="cl-tools">
@@ -1032,7 +1035,7 @@ function homeEditor(side, shown) {
       <option value="">+ Add a card…</option>
       ${others.map(k => `<option value="${k}">${names[k]}</option>`).join("")}
     </select>` : ""}
-    <div class="form-actions"><button type="button" class="btn small" data-home-reset>Show all, default order</button><button type="button" class="btn small primary" data-home-done>Done</button></div>
+    <div class="form-actions"><button type="button" class="btn small" data-home-reset>Show all, default order</button></div>
     ${allowed("dashboard") ? "" : `<p class="muted small">Your choice lasts until you close this tab. To keep it, allow all storage in Cookie settings.</p>`}
   </div>`;
 }
@@ -1052,37 +1055,26 @@ function pageDashboard() { // not "pageHome": that name is the marketing home in
         <h1>Dashboard</h1>
       </div>
       <div class="home-actions">
-        <button type="button" class="btn small" aria-expanded="false" aria-controls="home-edit" data-home-edit>Customize</button>
+        <a class="btn small" href="#/settings/display#dashboard">Customize</a>
         <a class="btn small" href="#/reports">All reports</a>
       </div>
     </div>
     <p class="notice-soft dash-note small"><b>Proposed layout, sample figures.</b> Every amount is fictional demo data. Changes are year to date, compared with the same days last year.</p>
-    ${homeEditor(side, shown)}
     ${shown.length ? `<div class="home-grid">${shown.map(card).join("")}</div>`
-      : `<div class="card center"><p>Your dashboard is empty.</p><button type="button" class="btn" data-home-edit-open>Choose cards to show</button></div>`}
+      : `<div class="card center"><p>Your dashboard is empty.</p><a class="btn" href="#/settings/display#dashboard">Choose cards to show</a></div>`}
   </div>`;
 }
 
-/* Customize: open or close the panel, move, hide or add a card. Changes redraw the page and keep the panel open. */
+/* Move, hide or add a card in Settings > Display. Each change redraws the page and keeps focus nearby. */
 function homeRedraw(list, focusSel) {
   saveHome(isBiz() ? "business" : "creator", list);
   render(true);
-  document.getElementById("home-edit").hidden = false;
-  document.querySelector("[data-home-edit]").setAttribute("aria-expanded", "true");
-  (document.querySelector(focusSel) || document.querySelector("[data-home-done]")).focus();
+  (document.querySelector(focusSel) || document.querySelector("[data-home-reset]")).focus();
 }
 document.addEventListener("click", e => {
-  const side = isBiz() ? "business" : "creator";
-  const t = e.target.closest("[data-home-edit],[data-home-edit-open],[data-home-done],[data-home-nudge],[data-home-hide],[data-home-reset]");
-  if (!t || viewAs.type === "guest") return;
-  const panel = document.getElementById("home-edit"), toggle = document.querySelector("[data-home-edit]");
-  if (t.matches("[data-home-edit],[data-home-edit-open],[data-home-done]")) {
-    const open = t.hasAttribute("data-home-edit-open") ? true : t.hasAttribute("data-home-done") ? false : panel.hidden;
-    panel.hidden = !open; toggle.setAttribute("aria-expanded", open);
-    if (open) panel.querySelector("button, select")?.focus(); else toggle.focus();
-    return;
-  }
-  const list = homeCards(side);
+  const t = e.target.closest("[data-home-nudge],[data-home-hide],[data-home-reset]");
+  if (!t || isGuest()) return;
+  const side = isBiz() ? "business" : "creator", list = homeCards(side);
   if (t.hasAttribute("data-home-reset")) { homeRedraw(Object.keys(HOME_CARDS[side]), "[data-home-reset]"); toast("Dashboard back to all cards"); return; }
   if (t.hasAttribute("data-home-hide")) {
     const k = t.dataset.homeHide; homeRedraw(list.filter(x => x !== k), "[data-home-add]");

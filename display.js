@@ -159,7 +159,8 @@ function secDisplay() {
     </div>
     <div class="form-actions"><button type="button" class="btn small" data-reset-corners>Reset to default</button></div>
     <p class="muted small">On a computer the ${isBiz() ? "plan a quest, profile and menu buttons live" : "profile and menu buttons live"} in the top bar. Accessibility and back to top keep the corners and order you set here. Top corners sit just under the top bar.</p>
-  </div>`;
+  </div>
+  ${typeof dashSettingsCard === "function" ? dashSettingsCard() : ""}`; // Dashboard cards (reports.js), signed in only
 }
 /* After a change the page redraws; put focus back on the matching control. */
 function refocus(sel) { requestAnimationFrame(() => { const el = $(sel); if (el && !el.disabled) el.focus(); }); }

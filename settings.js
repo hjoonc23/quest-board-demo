@@ -168,8 +168,8 @@ window.openSocial = provider => {
 
 /* ---------- settings pages ---------- */
 const SECTIONS = () => [
-  ["account", "Account"], ["security", "Sign-in & security"], ["notifications", "Notifications"],
-  isBiz() ? ["billing", "Billing & plan"] : ["payouts", "Payouts & tax"], ["display", "Display"], ["privacy", "Privacy & data"]
+  ["account", "Account"], ["security", "Sign-in & security"], isBiz() ? ["billing", "Billing & plan"] : ["payouts", "Payouts & tax"],
+  ["notifications", "Notifications"], ["display", "Display"], ["privacy", "Privacy & data"] // order: Joon, 2026-12-12
 ];
 const sampleNote = () => ownAccount() ? "" : `<p class="notice-soft small">This is a sample account. Changes are kept in this browser only${consent === "all" ? "" : " until you close the tab"}.</p>`;
 function addressFields(prefix, a = {}, label = "Address") {
