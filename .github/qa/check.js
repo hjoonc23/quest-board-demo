@@ -41,6 +41,9 @@ const validator = new HtmlValidate({
     'attribute-empty-style': 'off', 'require-sri': 'off', 'no-redundant-role': 'off',
     'doctype-style': 'off', 'prefer-native-element': 'off', 'wcag/h32': 'off',
     'no-implicit-input-type': 'off',
+    // A group of checkboxes sharing one name is standard HTML (the form sends every ticked value).
+    // Other duplicate names are still errors.
+    'form-dup-name': ['error', { shared: ['radio', 'checkbox', 'button', 'reset', 'submit'] }],
   },
 });
 

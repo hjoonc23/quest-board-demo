@@ -152,7 +152,7 @@ const LEGAL = {
   cookies: () => `
     <p class="summary"><b>In short:</b> this site uses no cookies and no trackers. It stores a few items in your browser's local storage, only as much as you allow.</p>
     <div class="table-wrap"><table class="xp-table">
-      <thead><tr><th>Item</th><th>Purpose</th><th>Kept with</th></tr></thead>
+      <thead><tr><th scope="col">Item</th><th scope="col">Purpose</th><th scope="col">Kept with</th></tr></thead>
       <tbody>
         <tr><td><code>qb_consent</code></td><td>Remembers your storage choice</td><td>Necessary, All</td></tr>
         <tr><td><code>qb_a11y</code></td><td>Your accessibility settings</td><td>Necessary, All</td></tr>
@@ -165,7 +165,7 @@ const LEGAL = {
         <tr><td><code>qb_favorites</code>, <code>qb_templates</code></td><td>Your saved favorites and quest templates</td><td>All</td></tr>
         <tr><td><code>qb_dataversion</code></td><td>Which version of the demo data your browser holds, so old saved data can be reset after an update</td><td>All</td></tr>
       </tbody></table></div>
-    <p>Choose <b>None</b> to remove everything. <button class="btn small" data-open="cookies">Change storage choices</button></p>
+    <p>Choose <b>None</b> to remove everything. <button type="button" class="btn small" data-open="cookies">Change storage choices</button></p>
     <p class="small muted">The real app will list its cookies here, including sign-in cookies and any provider cookies (for example, Stripe's fraud-prevention cookies on payment pages).</p>
   `,
   accessibility: () => `
