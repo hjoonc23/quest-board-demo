@@ -24,9 +24,9 @@ const roles = {
   creator: { type: 'creator', id: 'c1' },
 };
 const pages = {
-  guest: ['', 'board', 'quest/q1', 'creators', 'signin', 'join', 'dashboard'],
-  business: ['board', 'quest/q1', 'plan', 'business/b1', 'creators', 'creator/c1', 'settings', 'settings/display', 'favorites', 'dashboard'],
-  creator: ['board', 'quest/q1', 'quest/q2', 'creator/c1', 'guide', 'settings', 'workroom/q1/c1', 'dashboard'],
+  guest: ['', 'board', 'quest/q1', 'creators', 'signin', 'join', 'dashboard', 'reports'],
+  business: ['board', 'quest/q1', 'plan', 'business/b1', 'creators', 'creator/c1', 'settings', 'settings/display', 'favorites', 'dashboard', 'reports'],
+  creator: ['board', 'quest/q1', 'quest/q2', 'creator/c1', 'guide', 'settings', 'workroom/q1/c1', 'dashboard', 'reports'],
 };
 const sizes = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 const themes = ['light', 'dark'];

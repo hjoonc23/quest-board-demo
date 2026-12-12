@@ -2,8 +2,10 @@
    GuildPost demo v0.07 — dashboards and financial reports (PROPOSAL)
    Joon hasn't approved the report list or the dashboard layout yet.
 
-   One page, #/dashboard, that shows a Merchant or an Adventurer the
-   reports that fit their side:
+   Two pages for a Merchant or an Adventurer:
+     #/dashboard  a short summary, one card per report, that each person can
+                  arrange (pick what to see, in what order). The future home page.
+     #/reports    the full reports, one per tab:
      Business: spend summary, funds held and committed, cost per quest
      Creator:  earnings summary, payout status, year-end tax summary
    A shared filter row (period, comparison, filter by) drives the summary
@@ -393,7 +395,7 @@ function acctCsv(st, kind) {
 /* Header and footnotes that only appear in the printed (PDF) report. */
 function printHead(st, who) {
   return `<div class="print-only dash-print-head">
-    <p><b>GuildPost demo · Dashboard report</b> · ${esc(who)}</p>
+    <p><b>GuildPost demo · Report</b> · ${esc(who)}</p>
     <p>Period: ${PERIODS[st.period]} (${rangeLabel(st.rg)})${st.cmp ? ` · Compared with: ${COMPARES[st.compare].toLowerCase()} (${rangeLabel(st.cmp)})` : ""}${st.by ? ` · Filter: ${esc(byLabel(st.allRows, st.side, st.by))}` : ""}</p>
     <p>Made ${shortDate(st.now)} · Sample data, fictional · Proposed reports, not yet approved</p>
   </div>`;
@@ -549,7 +551,59 @@ function dashTabs(params, items) {
   return { nav, panel, filtersOn: items.find(t => t.key === active).filters };
 }
 
-/* ---------- Business dashboard ---------- */
+/* Funds a business has paid in that haven't reached a creator yet, as of today. */
+function heldFor(rows, now) {
+  const heldRows = rows.map(r => {
+    const s = stageOf(r, now), cap = r.quest.bonus ? r.quest.bonus.cap : 0;
+    if (s === "progress") return { r, s, held: r.quest.base + cap, next: r.fromWorkroom ? "Released when you approve the draft, or automatically 5 days after it's submitted" : `Due about ${shortDate(r.approved)}`, back: 0, when: r.approved };
+    if (s === "approved") return { r, s, held: r.quest.base + cap, next: `Base pay releases ${shortDate(r.paid)}`, back: 0, when: r.paid };
+    if (s === "tracking") { const so = bonusSoFar(r, now); return { r, s, held: cap, next: `Bonus window ends ${shortDate(r.bonusEnds)}; ${money(so)} earned so far`, back: cap - so, when: r.bonusEnds }; }
+    return null;
+  }).filter(Boolean).sort((a, z) => a.r.approved - z.r.approved);
+  const heldWork = heldRows.filter(h => h.s !== "tracking").reduce((s, h) => s + h.held, 0);
+  const heldBonus = heldRows.filter(h => h.s === "tracking").reduce((s, h) => s + h.held, 0);
+  return { heldRows, heldWork, heldBonus, expectedBack: heldRows.reduce((s, h) => s + h.back, 0) };
+}
+
+/* Cost per quest: finished engagements, grouped by quest, in a range. */
+function costFor(rows, range, now) {
+  const groups = {};
+  rows.forEach(r => {
+    if (stageOf(r, now) === "progress" || !inRange(r.approved, range)) return;
+    const g = groups[r.quest.key] = groups[r.quest.key] || { q: r.quest, rows: [], date: r.approved };
+    g.rows.push(r); if (r.approved > g.date) g.date = r.approved;
+  });
+  return Object.values(groups).sort((a, z) => z.date - a.date).map(g => {
+    let cash = 0, credit = 0, pieces = 0, kills = 0, revs = 0, tracking = false;
+    g.rows.forEach(r => {
+      moves(r, now).forEach(m => { if (m.kind === "loot") credit += m.amount; else if (m.kind !== "refund") cash += m.amount; });
+      if (r.killed) kills++; else pieces += r.quest.pieces;
+      if (!r.killed && stageOf(r, now) === "approved") cash += r.quest.base; // approved: the cost is set even if payout is pending
+      if (stageOf(r, now) === "tracking") tracking = true;
+      revs += r.revisionsUsed;
+    });
+    return { g, cash, credit, pieces, kills, revs: revs / g.rows.length, tracking };
+  });
+}
+const perPiece = list => { const c = list.reduce((s, x) => s + x.cash, 0), n = list.reduce((s, x) => s + x.pieces, 0); return n ? Math.round(c / n) : null; };
+
+/* A creator's money on its way, as of today. */
+function payoutsFor(rows, now) {
+  const stages = rows.map(r => ({ r, s: stageOf(r, now) }));
+  const held = stages.filter(x => x.s === "progress").reduce((s, x) => s + x.r.quest.base, 0);
+  const approved = stages.filter(x => x.s === "approved");
+  const tracking = stages.filter(x => x.s === "tracking" || (x.s === "approved" && x.r.quest.bonus));
+  const soFar = tracking.reduce((s, x) => s + bonusSoFar(x.r, now), 0), capLeft = tracking.reduce((s, x) => s + x.r.quest.bonus.cap, 0);
+  const paid30 = sumMoves(rows, { start: addDays(now, -30), end: now }, now).cash;
+  const upcoming = [
+    ...stages.filter(x => x.s === "progress").map(x => ({ r: x.r, what: "Base pay, held", amount: x.r.quest.base, when: x.r.fromWorkroom ? "When the business approves (automatic after 5 days without a reply)" : `About ${shortDate(x.r.paid)}`, sort: x.r.paid })),
+    ...approved.map(x => ({ r: x.r, what: "Base pay, approved", amount: x.r.quest.base, when: shortDate(x.r.paid), sort: x.r.paid })),
+    ...tracking.map(x => ({ r: x.r, what: `Bonus, ${money(bonusSoFar(x.r, now))} earned so far`, amount: x.r.quest.bonus.cap, cap: true, when: shortDate(x.r.bonusEnds), sort: x.r.bonusEnds }))
+  ].sort((a, z) => a.sort - z.sort);
+  return { stages, held, approved, tracking, soFar, capLeft, paid30, upcoming };
+}
+
+/* ---------- Business reports ---------- */
 function bizDashboard(b, params) {
   const st = dashState(params, ledger().filter(r => r.quest.businessId === b.id), "business");
   const { now, rg, cmp } = st;
@@ -558,48 +612,19 @@ function bizDashboard(b, params) {
   const rows = st.allRows; // snapshots ignore the filters
 
   // Funds held today
-  const heldRows = rows.map(r => {
-    const s = stageOf(r, now), cap = r.quest.bonus ? r.quest.bonus.cap : 0;
-    if (s === "progress") return { r, s, held: r.quest.base + cap, next: r.fromWorkroom ? "Released when you approve the draft, or automatically 5 days after it's submitted" : `Due about ${shortDate(r.approved)}`, back: 0 };
-    if (s === "approved") return { r, s, held: r.quest.base + cap, next: `Base pay releases ${shortDate(r.paid)}`, back: 0 };
-    if (s === "tracking") { const so = bonusSoFar(r, now); return { r, s, held: cap, next: `Bonus window ends ${shortDate(r.bonusEnds)}; ${money(so)} earned so far`, back: cap - so }; }
-    return null;
-  }).filter(Boolean).sort((a, z) => a.r.approved - z.r.approved);
-  const heldWork = heldRows.filter(h => h.s !== "tracking").reduce((s, h) => s + h.held, 0);
-  const heldBonus = heldRows.filter(h => h.s === "tracking").reduce((s, h) => s + h.held, 0);
-  const expectedBack = heldRows.reduce((s, h) => s + h.back, 0);
+  const { heldRows, heldWork, heldBonus, expectedBack } = heldFor(rows, now);
   const stageLabel = { progress: "Work in progress", approved: "Approved", tracking: "Bonus tracking" };
 
-  // Cost per quest: finished engagements, grouped by quest, in a range
-  const costFor = range => {
-    const groups = {};
-    st.rows.forEach(r => {
-      if (stageOf(r, now) === "progress" || !inRange(r.approved, range)) return;
-      const g = groups[r.quest.key] = groups[r.quest.key] || { q: r.quest, rows: [], date: r.approved };
-      g.rows.push(r); if (r.approved > g.date) g.date = r.approved;
-    });
-    return Object.values(groups).sort((a, z) => z.date - a.date).map(g => {
-      let cash = 0, credit = 0, pieces = 0, kills = 0, revs = 0, tracking = false;
-      g.rows.forEach(r => {
-        moves(r, now).forEach(m => { if (m.kind === "loot") credit += m.amount; else if (m.kind !== "refund") cash += m.amount; });
-        if (r.killed) kills++; else pieces += r.quest.pieces;
-        if (!r.killed && stageOf(r, now) === "approved") cash += r.quest.base; // approved: the cost is set even if payout is pending
-        if (stageOf(r, now) === "tracking") tracking = true;
-        revs += r.revisionsUsed;
-      });
-      return { g, cash, credit, pieces, kills, revs: revs / g.rows.length, tracking };
-    });
-  };
-  const perPiece = list => { const c = list.reduce((s, x) => s + x.cash, 0), n = list.reduce((s, x) => s + x.pieces, 0); return n ? Math.round(c / n) : null; };
-  const costRows = costFor(rg), cpp = perPiece(costRows), cppPrev = cmp ? perPiece(costFor(cmp)) : null;
+  const costRows = costFor(st.rows, rg, now), cpp = perPiece(costRows), cppPrev = cmp ? perPiece(costFor(st.rows, cmp, now)) : null;
   const tabs = dashTabs(params, [{ key: "spend", label: "Spend", filters: true }, { key: "held", label: "Funds held" }, { key: "cost", label: "Cost", filters: true }]);
 
   return `
   <div class="wrap page dash">
     ${printHead(st, b.name)}
     <div class="page-head">
+      <p class="dash-back small"><a href="#/dashboard">← Dashboard</a></p>
       <p class="eyebrow">${esc(b.name)}</p>
-      <h1>Dashboard</h1>
+      <h1>Reports</h1>
       <p class="greet">What your creator content costs, and where your money is right now.</p>
     </div>
     ${dashNote}
@@ -668,17 +693,7 @@ function creatorDashboard(c, params) {
   const rows = st.allRows; // snapshots and the tax summary ignore the filters
 
   // Payout status
-  const stages = rows.map(r => ({ r, s: stageOf(r, now) }));
-  const held = stages.filter(x => x.s === "progress").reduce((s, x) => s + x.r.quest.base, 0);
-  const approved = stages.filter(x => x.s === "approved");
-  const tracking = stages.filter(x => x.s === "tracking" || (x.s === "approved" && x.r.quest.bonus));
-  const soFar = tracking.reduce((s, x) => s + bonusSoFar(x.r, now), 0), capLeft = tracking.reduce((s, x) => s + x.r.quest.bonus.cap, 0);
-  const paid30 = sumMoves(rows, { start: addDays(now, -30), end: now }, now).cash;
-  const upcoming = [
-    ...stages.filter(x => x.s === "progress").map(x => ({ r: x.r, what: "Base pay, held", amount: x.r.quest.base, when: x.r.fromWorkroom ? "When the business approves (automatic after 5 days without a reply)" : `About ${shortDate(x.r.paid)}`, sort: x.r.paid })),
-    ...approved.map(x => ({ r: x.r, what: "Base pay, approved", amount: x.r.quest.base, when: shortDate(x.r.paid), sort: x.r.paid })),
-    ...tracking.map(x => ({ r: x.r, what: `Bonus, ${money(bonusSoFar(x.r, now))} earned so far`, amount: x.r.quest.bonus.cap, cap: true, when: shortDate(x.r.bonusEnds), sort: x.r.bonusEnds }))
-  ].sort((a, z) => a.sort - z.sort);
+  const { stages, held, approved, tracking, soFar, capLeft, paid30, upcoming } = payoutsFor(rows, now);
   const recent = [];
   rows.forEach(r => moves(r, now).forEach(m => { if (m.kind !== "refund") recent.push({ r, m }); }));
   recent.sort((a, z) => z.m.date - a.m.date);
@@ -704,8 +719,9 @@ function creatorDashboard(c, params) {
   <div class="wrap page dash">
     ${printHead(st, c.name)}
     <div class="page-head">
+      <p class="dash-back small"><a href="#/dashboard">← Dashboard</a></p>
       <p class="eyebrow">${esc(c.name)} · ${standing(c).rank.name}</p>
-      <h1>Dashboard</h1>
+      <h1>Reports</h1>
       <p class="greet">What you've earned, what's on its way, and what to hand your tax preparer.</p>
     </div>
     ${dashNote}
@@ -895,7 +911,7 @@ function showTab(btn, focus) {
   if (mark && mark.getBoundingClientRect().top < 0) window.scrollTo(0, mark.getBoundingClientRect().top + window.scrollY - tabsTop());
   const p = new URLSearchParams(location.hash.split("?")[1] || "");
   p.set("tab", btn.dataset.dashTab);
-  history.replaceState(null, "", "#/dashboard?" + p.toString());
+  history.replaceState(null, "", "#/reports?" + p.toString());
   if (focus) btn.focus();
 }
 document.addEventListener("click", e => { const t = e.target.closest("[data-dash-tab]"); if (t) showTab(t); });
@@ -916,19 +932,185 @@ document.addEventListener("change", e => {
   const p = new URLSearchParams(location.hash.split("?")[1] || "");
   if (sel.value) p.set(sel.dataset.dashParam, sel.value); else p.delete(sel.dataset.dashParam);
   const name = sel.dataset.dashParam, q = p.toString();
-  history.replaceState(null, "", "#/dashboard" + (q ? "?" + q : ""));
+  history.replaceState(null, "", "#/reports" + (q ? "?" + q : ""));
   render(true);
   document.querySelector(`[data-dash-param="${name}"]`)?.focus();
 });
 
-function pageDashboard(params) {
-  if (isGuest()) return `<div class="wrap page narrow"><div class="card center"><h1>Dashboard</h1><p>Sign in to see your spend or earnings, payouts and reports.</p><a class="btn primary" href="#/signin?next=%23%2Fdashboard">Sign in</a></div></div>`;
+function pageReports(params) {
+  if (isGuest()) return `<div class="wrap page narrow"><div class="card center"><h1>Reports</h1><p>Sign in to see your spend or earnings, payouts and reports.</p><a class="btn primary" href="#/signin?next=%23%2Freports">Sign in</a></div></div>`;
   if (isBiz()) { const b = findBiz(viewAs.id); return b ? bizDashboard(b, params) : notFound(); }
   const c = creator(viewAs.id);
   return c ? creatorDashboard(c, params) : notFound();
 }
 
+/* ============================================================
+   Dashboard (#/dashboard): the short version. One card per report, with
+   the headline numbers and a link into the full report. Each person picks
+   which cards to show and in what order, like the corner lists in
+   Settings > Display. Saved in qb_dashboard (only with "Allow all" storage).
+   ============================================================ */
+const HOME_CARDS = {
+  business: { spend: "Spend", held: "Funds held", cost: "Cost" },
+  creator: { earn: "Earnings", payouts: "Payouts", tax: "Tax summary" }
+};
+const homeLayout = store.init("dashboard", {});
+function homeCards(side) { // the saved order, minus anything unknown; everything by default
+  const keys = Object.keys(HOME_CARDS[side]), saved = homeLayout[side];
+  return Array.isArray(saved) ? saved.filter(k => keys.includes(k)) : keys.slice();
+}
+function saveHome(side, list) { homeLayout[side] = list; store.set("dashboard", homeLayout); }
+
+/* Year to date, compared with the same days last year: the same view the full reports start from, plus a comparison. */
+function homeState(rows, side) {
+  const now = new Date(), rg = periodRange("ytd", now), cmp = compareRange(rg, "yoy");
+  return { now, rg, cmp, compare: "yoy", rows, side };
+}
+const homeCard = (key, title, scope, body, report) => `
+  <section class="home-card" aria-labelledby="hc-${key}">
+    <div class="home-card-head"><h2 id="hc-${key}">${title}</h2><span class="muted small">${scope}</span></div>
+    ${body}
+    <a class="home-more" href="#/reports?tab=${key}">Full report<span class="sr-only">: ${report}</span> <span aria-hidden="true">→</span></a>
+  </section>`;
+const homeBig = (value, label, delta = "") => `<p class="home-big"><b>${money(value)}</b> <span>${label}</span></p>${delta ? `<p class="home-delta small">${delta}</p>` : ""}`;
+const homeFacts = items => `<ul class="home-facts small">${items.map(([l, v]) => `<li><span>${l}</span><b>${v}</b></li>`).join("")}</ul>`;
+
+function bizHomeCard(key, b, rows, st) {
+  const { now, rg, cmp } = st;
+  if (key === "spend") {
+    const t = sumMoves(rows, rg, now), p = sumMoves(rows, cmp, now);
+    return homeCard(key, "Spend", "Year to date", homeBig(t.cash, "released to creators", deltaLine(t.cash, p.cash, st, null)) +
+      homeFacts([["Funded from your account", money(fundedIn(rows, rg, now))], ["Product credit given (retail)", money(t.loot)]]), "Spend");
+  }
+  if (key === "held") {
+    const h = heldFor(rows, now), next = h.heldRows.slice().sort((a, z) => a.when - z.when)[0];
+    return homeCard(key, "Funds held", "As of today", homeBig(h.heldWork + h.heldBonus, "held now") +
+      homeFacts([["Expected back to you", money(h.expectedBack)], ["Next", next ? `${esc(next.r.quest.title)}, ${shortDate(next.when)}` : "Nothing held"]]), "Funds held");
+  }
+  const list = costFor(rows, rg, now), cpp = perPiece(list), prev = perPiece(costFor(rows, cmp, now));
+  return homeCard(key, "Cost", "Year to date", cpp != null
+    ? homeBig(cpp, "per usable piece", prev != null ? deltaLine(cpp, prev, st, false) : "") +
+      homeFacts([["Quests finished", list.length], ["Usable pieces", list.reduce((s, x) => s + x.pieces, 0)]])
+    : `<p class="muted">No finished quests yet this year.</p>`, "Cost per quest");
+}
+
+function creatorHomeCard(key, c, rows, st) {
+  const { now, rg, cmp } = st;
+  if (key === "earn") {
+    const t = sumMoves(rows, rg, now), p = sumMoves(rows, cmp, now);
+    return homeCard(key, "Earnings", "Year to date", homeBig(t.cash, "cash earned", deltaLine(t.cash, p.cash, st, true)) +
+      homeFacts([["Product credit received (retail)", money(t.loot)], ["Cash plus product credit", money(t.cash + t.loot)]]), "Earnings");
+  }
+  if (key === "payouts") {
+    const d = payoutsFor(rows, now), next = d.upcoming.find(u => !u.cap);
+    const coming = d.held + d.approved.reduce((s, x) => s + x.r.quest.base, 0);
+    return homeCard(key, "Payouts", "As of today", homeBig(coming, "on its way") +
+      homeFacts([["Bonuses earned so far", money(d.soFar)], ["Next payout", next ? `${money(next.amount)}, ${next.r.fromWorkroom && next.sort > addDays(now, 365) ? "when approved" : shortDate(next.sort)}` : "Nothing pending"]]), "Payout status");
+  }
+  const y = now.getFullYear(), yr = { start: new Date(y, 0, 1), end: now }, t = sumMoves(rows, yr, now), th = TAX_THRESHOLDS[y];
+  return homeCard(key, "Tax summary", `${y} so far`, homeBig(t.cash + t.loot, "total income") +
+    homeFacts([["Cash", money(t.cash)], ["Product credit", money(t.loot)]]) +
+    `<p class="muted small home-note">All of it is taxable, with or without a form.${th ? ` The ${y} Form 1099-NEC threshold is ${money(th.nec)}.` : ""}</p>`, "Year-end tax summary");
+}
+
+/* The "Customize" panel: the same list, arrow and add controls as Settings > Display. */
+function homeEditor(side, shown) {
+  const names = HOME_CARDS[side], others = Object.keys(names).filter(k => !shown.includes(k));
+  return `<div class="home-edit" id="home-edit" hidden>
+    <h2 class="h3">Choose what you see at a glance</h2>
+    <p class="muted small">Show the cards you want to focus on, in the order you want them. The full reports stay one tap away.</p>
+    ${shown.length ? `<ol class="corner-list">${shown.map((k, i) => `
+      <li><span class="cl-name">${names[k]}</span>
+        <span class="cl-tools">
+          <button type="button" class="cl-btn" data-home-nudge="${k}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="Move ${names[k]} up" title="Move up">${ARROW("up")}</button>
+          <button type="button" class="cl-btn" data-home-nudge="${k}" data-dir="1" ${i === shown.length - 1 ? "disabled" : ""} aria-label="Move ${names[k]} down" title="Move down">${ARROW("down")}</button>
+          <button type="button" class="btn small home-hide" data-home-hide="${k}" aria-label="Hide ${names[k]}">Hide</button>
+        </span>
+      </li>`).join("")}</ol>` : `<p class="muted small corner-empty">No cards shown.</p>`}
+    ${others.length ? `<select class="cl-add" data-home-add aria-label="Add a card to your dashboard">
+      <option value="">+ Add a card…</option>
+      ${others.map(k => `<option value="${k}">${names[k]}</option>`).join("")}
+    </select>` : ""}
+    <div class="form-actions"><button type="button" class="btn small" data-home-reset>Show all, default order</button><button type="button" class="btn small primary" data-home-done>Done</button></div>
+    ${allowed("dashboard") ? "" : `<p class="muted small">Your choice lasts until you close this tab. To keep it, allow all storage in Cookie settings.</p>`}
+  </div>`;
+}
+
+function pageHome() {
+  if (isGuest()) return `<div class="wrap page narrow"><div class="card center"><h1>Dashboard</h1><p>Sign in to see your dashboard.</p><a class="btn primary" href="#/signin?next=%23%2Fdashboard">Sign in</a></div></div>`;
+  const side = isBiz() ? "business" : "creator", who = isBiz() ? findBiz(viewAs.id) : creator(viewAs.id);
+  if (!who) return notFound();
+  const rows = ledger().filter(r => side === "business" ? r.quest.businessId === who.id : r.creatorId === who.id);
+  const st = homeState(rows, side), shown = homeCards(side);
+  const card = k => side === "business" ? bizHomeCard(k, who, rows, st) : creatorHomeCard(k, who, rows, st);
+  return `
+  <div class="wrap page dash home">
+    <div class="page-head home-head">
+      <div>
+        <p class="eyebrow">${esc(who.name)}${side === "creator" ? ` · ${standing(who).rank.name}` : ""}</p>
+        <h1>Dashboard</h1>
+      </div>
+      <div class="home-actions">
+        <button type="button" class="btn small" aria-expanded="false" aria-controls="home-edit" data-home-edit>Customize</button>
+        <a class="btn small" href="#/reports">All reports</a>
+      </div>
+    </div>
+    <p class="notice-soft dash-note small"><b>Proposed layout, sample figures.</b> Every amount is fictional demo data. Changes are year to date, compared with the same days last year.</p>
+    ${homeEditor(side, shown)}
+    ${shown.length ? `<div class="home-grid">${shown.map(card).join("")}</div>`
+      : `<div class="card center"><p>Your dashboard is empty.</p><button type="button" class="btn" data-home-edit-open>Choose cards to show</button></div>`}
+  </div>`;
+}
+
+/* Customize: open or close the panel, move, hide or add a card. Changes redraw the page and keep the panel open. */
+function homeRedraw(list, focusSel) {
+  saveHome(isBiz() ? "business" : "creator", list);
+  render(true);
+  document.getElementById("home-edit").hidden = false;
+  document.querySelector("[data-home-edit]").setAttribute("aria-expanded", "true");
+  (document.querySelector(focusSel) || document.querySelector("[data-home-done]")).focus();
+}
+document.addEventListener("click", e => {
+  const side = isBiz() ? "business" : "creator";
+  const t = e.target.closest("[data-home-edit],[data-home-edit-open],[data-home-done],[data-home-nudge],[data-home-hide],[data-home-reset]");
+  if (!t || viewAs.type === "guest") return;
+  const panel = document.getElementById("home-edit"), toggle = document.querySelector("[data-home-edit]");
+  if (t.matches("[data-home-edit],[data-home-edit-open],[data-home-done]")) {
+    const open = t.hasAttribute("data-home-edit-open") ? true : t.hasAttribute("data-home-done") ? false : panel.hidden;
+    panel.hidden = !open; toggle.setAttribute("aria-expanded", open);
+    if (open) panel.querySelector("button, select")?.focus(); else toggle.focus();
+    return;
+  }
+  const list = homeCards(side);
+  if (t.hasAttribute("data-home-reset")) { homeRedraw(Object.keys(HOME_CARDS[side]), "[data-home-reset]"); toast("Dashboard back to all cards"); return; }
+  if (t.hasAttribute("data-home-hide")) {
+    const k = t.dataset.homeHide; homeRedraw(list.filter(x => x !== k), "[data-home-add]");
+    toast(`${HOME_CARDS[side][k]} hidden`); return;
+  }
+  const k = t.dataset.homeNudge, i = list.indexOf(k), j = i + +t.dataset.dir;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  homeRedraw(list, `[data-home-nudge="${k}"][data-dir="${t.dataset.dir}"]:not(:disabled)`);
+});
+document.addEventListener("change", e => {
+  const sel = e.target.closest("[data-home-add]");
+  if (!sel || !sel.value) return;
+  const side = isBiz() ? "business" : "creator", k = sel.value;
+  homeRedraw(homeCards(side).concat(k), `[data-home-hide="${k}"]`);
+  toast(`${HOME_CARDS[side][k]} added`);
+});
+
+/* The menu's Home goes to the dashboard once you're signed in (it will be the home page). */
+{
+  const prevAfter = window.afterRender;
+  window.afterRender = (parts, params) => {
+    prevAfter(parts, params);
+    const home = document.querySelector('#menuPanel a[data-home]');
+    if (home) home.setAttribute("href", isGuest() ? "#/" : "#/dashboard");
+  };
+}
+
 {
   const prevRoutes = window.ROUTES;
-  window.ROUTES = (parts, params) => Object.assign(prevRoutes(parts, params), { dashboard: () => pageDashboard(params) });
+  window.ROUTES = (parts, params) => Object.assign(prevRoutes(parts, params), { dashboard: () => pageHome(), reports: () => pageReports(params) });
 }

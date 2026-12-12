@@ -85,6 +85,13 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   - **Per-corner button settings** (Settings > Display): each corner lists its buttons in
     screen order; any button can go in any corner. Joon finds this complex, so simplify
     only with Joon's OK.
+  - **Dashboard vs Reports** (Joon, 2026-12-12): the signed-in **Dashboard** (`#/dashboard`) is a short,
+    customizable summary (cards picked and ordered like the Display corner lists); full details live on
+    **Reports** (`#/reports`), one tab per report. The menu's Home goes to the Dashboard when signed in.
+    Business report tabs: Spend, Funds held, Cost. Confirmed: tabs on all screen sizes; a tab bar that
+    slides away on scroll down and back on scroll up; accounting exports use the Period only, whole account,
+    signed from the GuildPost balance's side, "Advertising & marketing" as the suggested category,
+    businesses only for now.
   - Desktop top bar: +, profile and menu are matching circles that grow on hover with a
     drop-down label; menu is a wine circle whose lines turn into an X when opened.
 
