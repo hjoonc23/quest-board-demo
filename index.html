@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>GuildPost · Demo v0.06</title>
+  <title>GuildPost · Demo v0.07</title>
   <meta name="description" content="Clickable demo of GuildPost: a quest board where businesses hire verified creators, with written agreements and payment held until approval. All data is fictional.">
   <meta name="theme-color" content="#5B1A36">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=0.06.5">
+  <link rel="stylesheet" href="styles.css?v=0.07">
   <script>
     /* Apply the saved theme before the page paints, so dark mode doesn't flash light. */
     try { var d = JSON.parse(localStorage.getItem("qb_display") || "null"); var t = d && d.theme || "light";
@@ -20,7 +20,7 @@
 <body>
   <a class="skip" href="#app">Skip to content</a>
 
-  <aside class="demo-banner" aria-label="Demo notice">Demo v0.06 · All businesses, creators, quests and numbers are fictional · No real accounts or money</aside>
+  <aside class="demo-banner" aria-label="Demo notice">Demo v0.07 · All businesses, creators, quests and numbers are fictional · No real accounts or money</aside>
 
   <!-- ============ Top bar ============ -->
   <header class="topbar">
@@ -46,7 +46,7 @@
 
   <footer class="footer">
     <div class="footer-in">
-      <div class="footer-brand"><span class="logo-seal small" aria-hidden="true"></span><b>GuildPost</b> <span class="muted">· demo v0.06 · <a href="v0.01/">view v0.01</a></span></div>
+      <div class="footer-brand"><span class="logo-seal small" aria-hidden="true"></span><b>GuildPost</b> <span class="muted">· demo v0.07 · <a href="v0.01/">view v0.01</a></span></div>
       <div class="footer-links">
         <button type="button" class="linklike" data-open="cookies">Cookie settings</button>
         <button type="button" class="linklike" data-open="a11y">Accessibility tools</button>
@@ -87,7 +87,8 @@
 
   <!-- Main menu. Phone: opens beside the floating menu button. Desktop: drops down from the menu button at top right (opens on hover or click). -->
   <nav class="menu-panel" id="menuPanel" aria-label="Main menu" data-pos="br" hidden>
-    <a href="#/">Home</a>
+    <a href="#/" data-home>Home</a>
+    <a href="#/reports" class="user-only">Reports</a>
     <a href="#/board">Quest Board</a>
     <a href="#/creators">Creators</a>
     <a href="#/plan" class="biz-only">Plan a quest</a>
@@ -144,14 +145,15 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=0.06.5"></script>
-  <script src="app.js?v=0.06.5"></script>
-  <script src="accounts.js?v=0.06.5"></script>
-  <script src="vendor/qrcode.js?v=0.06.5"></script>
-  <script src="settings.js?v=0.06.5"></script>
-  <script src="legal.js?v=0.06.5"></script>
-  <script src="display.js?v=0.06.5"></script>
-  <script src="campaigns.js?v=0.06.5"></script>
-  <script src="favorites.js?v=0.06.5"></script>
+  <script src="data.js?v=0.07"></script>
+  <script src="app.js?v=0.07"></script>
+  <script src="accounts.js?v=0.07"></script>
+  <script src="vendor/qrcode.js?v=0.07"></script>
+  <script src="settings.js?v=0.07"></script>
+  <script src="legal.js?v=0.07"></script>
+  <script src="display.js?v=0.07"></script>
+  <script src="campaigns.js?v=0.07"></script>
+  <script src="favorites.js?v=0.07"></script>
+  <script src="reports.js?v=0.07"></script>
 </body>
 </html>

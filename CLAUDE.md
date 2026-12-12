@@ -16,7 +16,7 @@ money, uploads or servers. The real app (later) will be a separate build.
 
 - Live: https://justinchun.me/quest-board-demo/ (GitHub Pages from `main`, repo root)
 - Previous version kept at `v0.01/`. Current version is in `README.md` and the `?v=` tags
-  (v0.06.5 as of 2026-12-12). Work goes in through PRs; check `git log` for the latest.
+  (v0.07 on branch `claude/guildpost-handoff-oyyiag` as of 2026-12-12; main is v0.06.5). Work goes in through PRs; check `git log` for the latest.
 - The decision log (`UGC-Quest-App-Brief.md`) is not in this repo. If a decision needs
   checking, ask Joon to attach it rather than guessing.
 - **Reference pages:** the full features list, decided/proposed/open items, roadmap and launch
@@ -53,6 +53,7 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
 | `legal.js` | Draft legal pages and page directory |
 | `display.js` | Theme and per-corner floating button layout |
 | `campaigns.js` / `favorites.js` | Quest templates / favorites |
+| `reports.js` | Dashboard and financial reports (`#/dashboard`, v0.07, proposal) |
 | `FEATURES.md` | Public, plain-language list of what the demo does today |
 | `vendor/qrcode.js`, `fonts/` | Third-party (MIT / OFL); don't edit |
 
@@ -91,6 +92,13 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   - **Per-corner button settings** (Settings > Display): each corner lists its buttons in
     screen order; any button can go in any corner. Joon finds this complex, so simplify
     only with Joon's OK.
+  - **Dashboard vs Reports** (Joon, 2026-12-12): the signed-in **Dashboard** (`#/dashboard`) is a short,
+    customizable summary (cards picked and ordered like the Display corner lists); full details live on
+    **Reports** (`#/reports`), one tab per report. The menu's Home goes to the Dashboard when signed in; the **logo always goes to the homepage** (`#/`), which must stay (Joon, 2026-12-12).
+    Business report tabs: Spend, Funds held, Cost. Confirmed: tabs on all screen sizes; a tab bar that
+    slides away on scroll down and back on scroll up; accounting exports use the Period only, whole account,
+    signed from the GuildPost balance's side, "Advertising & marketing" as the suggested category,
+    businesses only for now.
   - Desktop top bar: +, profile and menu are matching circles that grow on hover with a
     drop-down label; menu is a wine circle whose lines turn into an X when opened.
 
@@ -106,7 +114,13 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   (product credit as its own line), payout status, year-end tax summary, optional
   quarterly set-aside reminder (creator picks the %), earnings by tier/business, kill fees
   and revisions. Suggested first build: reports 1–3 for each, all labeled fictional.
-  Waits on Joon's feedback on the list. Money in the demo (`data.js`): base pay held until
+  That first build exists as v0.07 (`reports.js`, branch `claude/guildpost-handoff-oyyiag`),
+  still a proposal: waits on Joon's feedback on the list and the dashboards. Joon approved
+  building (2026-12-12): a filter row (8 period presets, compare with none /
+  previous period / same period last year, one filter-by), change lines on tiles, a
+  running-total comparison chart, Report (PDF via print) and Data (CSV) exports, and 36
+  months of sample history; later the same day: dashboard tabs (sliding tab bar), the Spend tab revision (Funded vs Released) and Phase 1 accounting exports (transactions CSV with IDs, QuickBooks Online 3-column CSV); a direct QuickBooks/Xero connection and a public API are proposals for the real app. Defaults Claude chose: no comparison; whole finished months for
+  "last X months". Money in the demo (`data.js`): base pay held until
   approval, per-result bonus up to a funded cap (unearned refunded), product credit
   ("Loot") at retail value as taxable income, 30% kill fee; plan/service fees not set.
   Who issues which tax form is an open question for an accountant or attorney.

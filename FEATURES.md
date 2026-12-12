@@ -1,6 +1,6 @@
 # GuildPost demo: what it does today
 
-**Version 0.06.5.** This is a clickable front-end prototype. Everything is fictional: there are
+**Version 0.07.** This is a clickable front-end prototype. Everything is fictional: there are
 no real accounts, money, uploads or servers, and all numbers (XP, rank gates, pay) are
 placeholders. "Simulated" below means it only looks real.
 
@@ -36,6 +36,16 @@ Live demo: https://justinchun.me/quest-board-demo/ · Release notes: [README.md]
 - Search and filters on the Quest Board and the Creators page.
 - Favorites both ways, with a Favorites page and filters.
 
+## Dashboard and reports (proposal)
+- A short, customizable Dashboard with one card per report, and a Reports page with the full
+  reports as tabs. The report list and layout are proposals for review.
+- Businesses: spend summary, funds held and committed, cost per quest, and CSV exports for
+  accounting (including a QuickBooks Online layout).
+- Creators: earnings summary, payout status and a year-end tax summary with a CSV download.
+- Period, comparison and filter choices; charts with a table view; print to PDF.
+- All figures are fictional sample data. Plan and service fees are not set, so they are left
+  out of the totals.
+
 ## Settings and display
 - Settings for profile, sign-in email, password, recovery phone, notifications, billing (business),
   payouts (creator), data download and account deletion. All simulated.
@@ -49,5 +59,5 @@ Live demo: https://justinchun.me/quest-board-demo/ · Release notes: [README.md]
   Accessibility Statement. They are not final.
 
 ## Not in the demo
-Real payments, ID checks, file uploads, Google or Apple sign-in, captcha, email or text
-notifications, the signed-in dashboard and financial reports.
+Real payments, ID checks, file uploads, Google or Apple sign-in, captcha, and notifications by
+email or text.
