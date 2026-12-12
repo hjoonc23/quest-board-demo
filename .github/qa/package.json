@@ -1,0 +1,10 @@
+{
+  "name": "quest-board-demo-qa",
+  "private": true,
+  "description": "Free automatic checks run on every pull request (see .github/workflows/qa.yml)",
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "html-validate": "9.7.2",
+    "playwright": "1.66.0"
+  }
+}
