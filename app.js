@@ -212,10 +212,10 @@ function access(c, q, ignoreTiming) {
       : { ok: false, kind: "blocked", label: "S+ quests are invite-only for Elites" };
   }
   if (st.probation && qi >= h) return { ok: false, kind: "blocked", label: "On probation: step-down quests only until your record recovers" };
-  if (qi === h) return { ok: true, kind: "home", label: `Home tier for ${st.rank.name}s`, xp: 1 };
+  if (qi === h) return { ok: true, kind: "home", label: `Matches ${st.rank.name} clearance`, xp: 1 };
   if (qi === h - 1) {
     if (!ignoreTiming) {
-      if (q.hoursAgo < 48) return { ok: false, kind: "blocked", label: `Home-rank head start: opens to you in ${48 - q.hoursAgo} hours` };
+      if (q.hoursAgo < 48) return { ok: false, kind: "blocked", label: `Head start for creators cleared for ${q.tier} Tier: opens to you in ${48 - q.hoursAgo} hours` };
       const cap = Math.max(1, Math.floor(q.slots / 3));
       const used = Object.entries(trackers).filter(([k, t]) => k.startsWith(q.id + ":") && t.kind === "step-down").length;
       if (used >= cap) return { ok: false, kind: "blocked", label: "Step-down slots for this quest are full" };
@@ -500,7 +500,7 @@ function pageBoard(params) {
   const qualifying = c ? liveQuests().filter(q => eligibility(c, q).ok).length : 0;
   const st = c && standing(c);
   const greet = c
-    ? `<p class="greet">Welcome back, ${esc(c.name.split(" ")[0])}. As a ${st.rank.name} your home tier is <b>${st.rank.tier}</b>; <b>${qualifying}</b> open quest${qualifying === 1 ? "" : "s"} match you.</p>`
+    ? `<p class="greet">Welcome back, ${esc(c.name.split(" ")[0])}. As a ${st.rank.name}, your clearance is <b>${st.rank.tier} Tier</b>; <b>${qualifying}</b> open quest${qualifying === 1 ? "" : "s"} match you.</p>`
     : isGuest() ? `<p class="greet">Browse open quests. <a href="#/signin?next=%23%2Fboard">Sign in</a> or <a href="#/join/adventurer">become an Adventurer</a> to see which ones you qualify for.</p>`
     : `<p class="greet">This is what creators see. <a href="#/plan">Plan a quest</a> to add yours.</p>`;
   return `
@@ -544,7 +544,7 @@ function pageQuest(id) {
       <ul class="checks">${e.checks.map(x => `<li class="${x.pass ? "pass" : "fail"}${x.soft ? " soft" : ""}"><span class="sr">${x.pass ? "Met:" : "Not met:"}</span>${esc(x.label)}</li>`).join("")}</ul>
       ${t ? `<a class="btn primary block" href="#/workroom/${q.id}/${c.id}">Open quest workroom</a>`
           : e.ok ? `<button type="button" class="btn primary block" data-toggle="#signBox">Review agreement &amp; accept</button>`
-                 : `<p class="muted small">Not eligible yet. Finishing quests at your home tier earns XP toward the next rank.</p>`}
+                 : `<p class="muted small">Not eligible yet. Finishing quests at your clearance earns XP toward the next rank.</p>`}
     </div>`;
   } else if (ownsQuest(q)) {
     const qa = qualified(q);
@@ -665,7 +665,7 @@ function pageCreator(id) {
         <h1>${esc(c.name)}</h1>
         <p class="muted">${esc(c.handle)} · ${esc(c.city)}</p>
         ${favButton("creator:" + id)}
-        <div class="rank-line">${rankEmblem(st.rank.id, 40)}<div><b>${st.rank.name}</b><small>${st.rank.tier} Tier ${info("rank")}</small></div></div>
+        <div class="rank-line">${rankEmblem(st.rank.id, 40)}<div><b>${st.rank.name}</b><small>Clearance: ${st.rank.tier} Tier ${info("rank")}</small></div></div>
         ${st.placed ? `<p><span class="pill">${st.provisional ? "Provisional placement" : "Placed"}</span></p>` : ""}
         ${st.probation ? `<p><span class="pill no">On probation</span></p>` : ""}
         <div class="chips wrap-chips">${c.niches.map(n => `<span class="chip static">${n}</span>`).join("")}</div>
@@ -783,7 +783,7 @@ function renderRosterGrid() {
     const st = standing(c);
     return `<a class="roster-card" href="#/creator/${c.id}">${faceFor(c, 64)}
       <div><h2 class="rc-title">${esc(c.name)}${isBiz() && isFav("creator:" + c.id) ? ` <span class="fav-mark" title="In your favorites">♥<span class="sr"> Favorite</span></span>` : ""}</h2><p class="muted small">${esc(c.handle)} · ${esc(c.city)}</p>
-      <p class="small"><b>${st.rank.name}</b> · ${st.rank.tier} Tier · ${c.questsDone} quests · ${c.rating.toFixed(1)}★</p></div></a>`;
+      <p class="small fact-row"><span><b>${st.rank.name}</b> ·</span> <span>Clearance: ${st.rank.tier} Tier ·</span> <span>${c.questsDone} quests ·</span> <span>${c.rating.toFixed(1)}★</span></p></div></a>`;
   }).join("") || `<p class="muted">No creators match.</p>`;
   $("#rosterCount").textContent = `${list.length} creator${list.length === 1 ? "" : "s"}`;
 }
@@ -1119,7 +1119,7 @@ function pageWorkroom(qid, cid) {
   <div class="wrap page narrow">
     <a class="back" href="#/quest/${qid}">← ${esc(q.title)}</a>
     <h1>Quest workroom</h1>
-    <p class="muted">${esc(c.name)} × ${esc(b.name)} · ${tierBadge(q.tier)} ${t.kind === "step-down" ? "Step-down quest" : t.kind === "stretch" ? "Stretch quest" : "Home-tier quest"} · Private to both sides</p>
+    <p class="muted">${esc(c.name)} × ${esc(b.name)} · ${tierBadge(q.tier)} ${t.kind === "step-down" ? "Step-down quest" : t.kind === "stretch" ? "Stretch quest" : "Quest at clearance"} · Private to both sides</p>
     <ol class="tracker">${STEPS.map(([s, f], i) => `<li class="${t.killed ? (i <= step ? "done" : "") : i < step ? "done" : i === step ? "now" : ""}" ${i === step && !t.killed ? 'aria-current="step"' : ""}>${s}${f ? aka(f) : ""}</li>`).join("")}</ol>
     ${pending.map((r, i) => `<div class="card notice-soft"><h3>Post-acceptance revision proposed</h3><p>${esc(r.text)}</p>${isCreator ? `<button type="button" class="btn primary small" data-rev="accept">Accept change</button> <button type="button" class="btn small" data-rev="decline">Decline (keep original terms)</button>` : `<p class="muted small">Waiting for ${esc(c.name.split(" ")[0])} to respond.</p>`}</div>`).join("")}
     <div class="actions">${panel}</div>
@@ -1166,13 +1166,13 @@ function pageGuide() {
     <div class="card" id="xp">
       <h2>How ranks, tiers and XP work</h2>
       <div class="rank-table">
-        ${RANKS.map(r => `<div class="rank-row">${rankEmblem(r.id, 40)}<div><b>${r.name}</b> · ${r.tier} Tier<p class="small">${esc(r.desc)}</p>
+        ${RANKS.map(r => `<div class="rank-row">${rankEmblem(r.id, 40)}<div><b>${r.name}</b> · Clearance: ${r.tier} Tier<p class="small">${esc(r.desc)}</p>
           <p class="small muted">${r.quests ? `Needs ${r.quests} quests, ${r.xp.toLocaleString()} XP, satisfaction ${r.sat}+, on time ${r.onTime}%+, and ${r.below.n}+ ${r.below.tier} Tier quests.` : "Everyone starts here, unless placed higher."}</p></div></div>`).join("")}
       </div>
       <h3>Which quests you can take</h3>
       <ul>
-        <li><b>Your home tier:</b> always open.</li>
-        <li><b>One tier below (step down):</b> after the home rank's 48-hour head start, for up to 1 in 3 slots, half XP, and at most 2 at a time.</li>
+        <li><b>Your clearance:</b> always open. Each rank is cleared for one tier: Recruit D, Novice C, Journeyman B, Captain A, Elite S.</li>
+        <li><b>One tier below (step down):</b> after a 48-hour head start for creators cleared for that tier, for up to 1 in 3 slots, half XP, and at most 2 at a time.</li>
         <li><b>One tier above (stretch):</b> only on quests open to rising talent, once you're 75% of the way to your next rank. 1.5× XP, one at a time.</li>
         <li><b>S+:</b> invite-only for Elites.</li>
       </ul>
@@ -1188,7 +1188,7 @@ function pageGuide() {
       <p class="small">Tier XP is the tier's example minimum pay ÷ 5. It's tied to the tier, not to what a business actually pays, so inflating a quest's pay can't buy anyone XP.</p>
 
       <h3>How XP lines up with the rank gates</h3>
-      <p>"Par" means 4★, on time, at your home tier. The XP thresholds are set so a creator at par meets the XP gate on the same quest as the quest-count gate:</p>
+      <p>"Par" means 4★, on time, at your clearance. The XP thresholds are set so a creator at par meets the XP gate on the same quest as the quest-count gate:</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="XP and rank gates table (scrolls sideways)"><table class="xp-table">
         <thead><tr><th scope="col">Rank</th><th scope="col">Quests</th><th scope="col">XP at par</th><th scope="col">Satisfaction</th><th scope="col">On time</th><th scope="col">At tier below</th></tr></thead>
         <tbody>
@@ -1314,7 +1314,7 @@ function bindXpCalc() {
       const weeks = n / pace;
       rows.push(`<tr><td>${r.name}</td><td>${n}</td><td>${binding}</td><td>${weeks < 104 ? Math.round(weeks / 4.35) + " months" : (weeks / 52).toFixed(1) + " years"}</td></tr>`);
     }
-    $("#xpOut").innerHTML = `<p class="small">Per quest at home tier: rating factor ${rf.toFixed(2)} × delivery ${tf.toFixed(2)} × access ${af.toFixed(2)}. Satisfaction ${satScore}, on time ${onTime}%.</p>
+    $("#xpOut").innerHTML = `<p class="small">Per quest at your clearance: rating factor ${rf.toFixed(2)} × delivery ${tf.toFixed(2)} × access ${af.toFixed(2)}. Satisfaction ${satScore}, on time ${onTime}%.</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Your pace table (scrolls sideways)"><table class="xp-table"><thead><tr><th scope="col">Rank</th><th scope="col">Total quests</th><th scope="col">Gate that decides</th><th scope="col">Time at your pace</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
   };
   f.addEventListener("input", run);
@@ -1342,7 +1342,7 @@ function fillViewAs() {
   } else {
     const c = creator(viewAs.id), st = standing(c);
     face = faceFor(c, 40);
-    status = `${rankEmblem(st.rank.id, 30)}<div><b>${st.rank.name}</b><small>${esc(c.name)} · ${st.rank.tier} Tier</small></div>`;
+    status = `${rankEmblem(st.rank.id, 30)}<div><b>${st.rank.name}</b><small>${esc(c.name)} · Clearance: ${st.rank.tier} Tier</small></div>`;
   }
   if (!isGuest()) status += `<a class="menu-settings" href="#/settings">Settings</a><button type="button" class="linkbtn menu-signout" data-signout>Sign out</button>`;
   $$(".profile-face").forEach(el => { el.innerHTML = face; });

@@ -92,7 +92,10 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
     slides away on scroll down and back on scroll up; accounting exports use the Period only, whole account,
     signed from the GuildPost balance's side, "Advertising & marketing" as the suggested category,
     businesses only for now.
-  - **Tier wording** (Joon, 2026-12-13): the letter comes first, "B Tier", "S Tier", everywhere.
+  - **Tier wording** (Joon, 2026-12-13): the letter comes first for every tier, "B Tier", "S Tier", everywhere.
+    Hyphenating it before a noun ("A-Tier quests") was suggested by Claude; not yet decided.
+  - **Clearance** (Joon, 2026-12-13): replaces "home tier". Each rank is cleared for one tier
+    (Recruit D ... Elite S), shown as "Clearance: B Tier". Internal code still calls it `home`.
   - **Menu order** (Joon, 2026-12-13): Home, Quest Board, Creators, Favorites, Plan a quest (merchants),
     Reports, Display; an icon on every item. Guide is in the footer only (Claude suggested not putting it in
     Settings, since it's reference reading, not a setting; not confirmed by Joon).

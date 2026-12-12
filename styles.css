@@ -808,6 +808,8 @@ fieldset.bare { border: 0; margin: 0; padding: 0; min-width: 0; display: content
 body.menu-open .profile-btn::after { opacity: 0 !important; }
 @keyframes drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 body.is-user .menu-panel a.user-only { display: flex !important; }
+/* A row of short facts ("Elite · Clearance: S Tier · 318 quests"): each fact stays whole, so a wrapped line never starts with "·". */
+.fact-row > span { white-space: nowrap; }
 /* Menu icons: one line icon per item, the same size as the gold + on Plan a quest. */
 .menu-panel .mi { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: .5rem; color: var(--wine); flex-shrink: 0; }
 .menu-panel .mi svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
