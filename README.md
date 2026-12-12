@@ -1,4 +1,4 @@
-# GuildPost — clickable demo v0.06.5
+# GuildPost — clickable demo v0.07
 
 A clickable prototype of a quest board where businesses post paid content quests and verified creators ("adventurers") take them on. **Everything is fictional**: no real accounts, money or uploads.
 
@@ -6,7 +6,15 @@ Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01
 
 The name GuildPost is likely but still needs a trademark check.
 
-## What's new in v0.06.5
+## What's new in v0.07
+- **Dashboard** (menu > Dashboard, signed in): financial reports for each side. All figures are fictional sample data, about 18 months of past quests that are the same on every visit. Quests you move along in the workroom are added, dated today. Plan and service fees aren't set yet, so they're shown as "to be set" and left out of the totals.
+- **Merchants:** a **spend summary** (paid to creators, split into base pay, bonuses and kill fees, plus product credit given and money returned, with a 12-month chart); **funds held and committed** (money paid in but not yet released, unearned bonus caps still being tracked, and the estimated amount coming back); and **cost per quest** (creators, usable pieces, cash cost, product credit, cost per piece, revisions used and result).
+- **Adventurers:** an **earnings summary** (cash earned by type, product credit received, with a 12-month chart); **payout status** (held, approved, bonuses being tracked, paid in the last 30 days, what's coming up and recent payments); and a **year-end tax summary** (income by business, with a CSV download for a tax preparer and the IRS reporting thresholds for that year).
+- Both sides draw on the same records, so what a business paid a creator matches what that creator earned from it.
+- Period picker (this month, quarter, year or last 12 months), saved in the address so a view can be bookmarked. The chart shows each month's amount on hover or keyboard focus and has a table view.
+- Demo assumptions, all to be decided: bonus results are tracked for 60 days after approval, and base pay is released 3 days after approval.
+
+## v0.06.5
 - **Calmer corners on phones:** floating buttons are solid, step aside while you scroll down, and come back when you scroll up or stop. The "+" button is hidden on Plan a quest, and the profile button is hidden on your own profile.
 - **Review fixes:** legal and settings links wrap on phones; the template row fits a 390px screen; each info button names its topic and has a 28px tap area; badge contrast is fixed (dark gold; badges not yet earned keep full-contrast text and show a dashed ring); counts read correctly ("1 creator qualifies"); businesses see plain terms instead of Bounty, Loot and rank jargon, while creators keep the guild words; a full-width XP bar that reads "1,400 of 4,000 XP".
 - **Accessibility fixes from an automated (axe) check:** banner landmark, heading order, a page heading in the workroom, a labelled group for the theme choice, focusable tables, and a readable attorney note in dark mode.
@@ -55,7 +63,7 @@ The name GuildPost is likely but still needs a trademark check.
 - The menu shows your rank or plan. Old `#/post` and `#/tracker` links redirect.
 
 ## Files
-`index.html` (page shell) · `styles.css` · `data.js` (all demo data and rule numbers) · `app.js` (pages and logic) · `accounts.js` (sign-up and sign-in) · `settings.js` (settings and two-step verification) · `legal.js` (legal pages and directory) · `display.js` (theme and button positions) · `campaigns.js` (quest templates) · `favorites.js` · `vendor/qrcode.js` (QR codes; MIT licence, Kazuhiko Arase) · `fonts/` (self-hosted Fraunces + Inter, OFL).
+`index.html` (page shell) · `styles.css` · `data.js` (all demo data and rule numbers) · `app.js` (pages and logic) · `accounts.js` (sign-up and sign-in) · `settings.js` (settings and two-step verification) · `legal.js` (legal pages and directory) · `display.js` (theme and button positions) · `campaigns.js` (quest templates) · `favorites.js` · `reports.js` (dashboard and financial reports) · `vendor/qrcode.js` (QR codes; MIT licence, Kazuhiko Arase) · `fonts/` (self-hosted Fraunces + Inter, OFL).
 
 ## Privacy
 Storage needs your consent: choose None, Necessary (cookie choice + accessibility settings) or All (also demo activity). Uploaded photos and drafts stay in the browser tab and are never sent anywhere. Demo accounts you create are kept only with "All" storage; otherwise they disappear when you close the tab.
