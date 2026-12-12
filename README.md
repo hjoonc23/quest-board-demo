@@ -2,7 +2,7 @@
 
 A clickable prototype of a quest board where businesses post paid content quests and verified creators ("adventurers") take them on. **Everything is fictional**: no real accounts, money or uploads.
 
-Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01/)
+Live: https://justinchun.me/quest-board-demo/ · What it does today: [FEATURES.md](FEATURES.md) · Previous version: [v0.01](v0.01/)
 
 The name GuildPost is likely but still needs a trademark check.
 

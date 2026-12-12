@@ -19,6 +19,10 @@ money, uploads or servers. The real app (later) will be a separate build.
   (v0.07 on branch `claude/guildpost-handoff-oyyiag` as of 2026-12-12; main is v0.06.5). Work goes in through PRs; check `git log` for the latest.
 - The decision log (`UGC-Quest-App-Brief.md`) is not in this repo. If a decision needs
   checking, ask Joon to attach it rather than guessing.
+- **Reference pages:** the full features list, decided/proposed/open items, roadmap and launch
+  checklist live in a private Claude Doc named "GuildPost reference pages" (not linked here
+  because this repo is public; ask Joon for it). `FEATURES.md` is the short public summary of
+  what the demo does. Pricing, launch steps and legal plans never go in this repo.
 
 ## How Joon works (follow these)
 - **Ask clarifying questions whenever something is unclear.** Don't guess on product,
@@ -50,6 +54,7 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
 | `display.js` | Theme and per-corner floating button layout |
 | `campaigns.js` / `favorites.js` | Quest templates / favorites |
 | `reports.js` | Dashboard and financial reports (`#/dashboard`, v0.07, proposal) |
+| `FEATURES.md` | Public, plain-language list of what the demo does today |
 | `vendor/qrcode.js`, `fonts/` | Third-party (MIT / OFL); don't edit |
 
 ## Releasing
@@ -57,6 +62,8 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
    GitHub Pages caches ~10 min, so a missed bump serves stale files.
 2. Add a "What's new in vX" section at the top of `README.md` in plain language.
 3. If the shape of stored demo data changes, bump `DATA_VERSION` in `app.js`.
+4. If a feature was added or removed, update `FEATURES.md` (and its version line), and tell
+   Joon so the private reference pages can be updated too.
 
 ## Decided (Joon has approved)
 - **Market:** US only. Pilot in Napa, Sonoma and Solano counties, CA. Pilot runs as a sole
