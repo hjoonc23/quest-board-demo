@@ -1,4 +1,4 @@
-# Handoff: v0.07.1 on main; next: Joon's review of Dashboard and Reports
+# Handoff: v0.07.2 on main; next: Joon's review of Dashboard and Reports
 Date: 2026-12-12
 Branch: this branch, made from main @ 156be5e (only this file is on top). The old branch
 claude/guildpost-handoff-oyyiag is merged and stale; ignore it.
@@ -22,8 +22,9 @@ Apply his feedback in small PRs. Report list and layout are still proposals.
 
 ## Not done / open
 1. Joon's review of Dashboard and Reports, then his feedback.
-2. Remaining `aria-label-misuse` (4 page views, guest #/) and the `.logo` `label-content-name-mismatch`,
-   both on main before this session: ask whether to fix.
+2. Done: hjoonc23/quest-board-demo#15 (v0.07.2) fixed the logo name and the homepage sample-quest label.
+   Six older QA items remain on main (button types, duplicate landmark names, two form-label issues on
+   Plan a quest, a Guide table header): offered to Joon as a small PR, no answer yet.
 3. Later proposals (not started): more reports (bonus results, content library, statements, set-aside
    reminder, earnings by tier/business), creator dashboard cards beyond money, landing on the Dashboard
    after sign-in, direct QuickBooks/Xero connection and public API (real app only).
