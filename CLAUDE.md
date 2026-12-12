@@ -104,8 +104,13 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   - **Settings order** (Joon, 2026-12-13): Account, Sign-in & security, Billing & plan (creators: Payouts &
     tax), Notifications, Display; Privacy & data kept last (Claude's choice, not in Joon's list).
     Dashboard card settings live in Settings > Display; the Dashboard's Customize links there.
-  - **Directory** (open): Joon likes one Directory (Creators + Businesses tabs) instead of "Creators";
-    who can see whom is still being decided.
+  - **Directory** (Joon, 2026-12-13; not built yet): one "Directory" menu item (Creators + Businesses tabs)
+    replaces "Creators". Who sees whom: merchants see creators (rank, quest clearance, niches, rough area,
+    sample work, rating; never earnings). Creators see businesses (name, category, town; no spend or budgets).
+    Creators see other creators as profiles only (no earnings, no list of businesses worked with), with a
+    "hide me from other creators" switch; merchants always see every creator. Merchants see other merchants
+    by name and category only, no activity, and only businesses that choose to be listed. Guests: no
+    directory. Open: whether the business's listing choice also hides it from creators, and its default.
   - Desktop top bar: +, profile and menu are matching circles that grow on hover with a
     drop-down label; menu is a wine circle whose lines turn into an X when opened.
 
