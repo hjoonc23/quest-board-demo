@@ -36,11 +36,14 @@ Object.assign(INFO, {
   productCredit: "Products, experiences or store credit at retail value. It isn't cash, but it counts as the creator's taxable income.",
   payoutStages: "Held: the business has paid, and the work is in progress. Approved: the work is approved and your payout is on its way. Bonus tracking: results are still being counted; the final amount is paid when the window ends.",
   taxForms: "Which form you receive, and from whom, depends on how payments are routed. That's still being decided for GuildPost. Income is taxable whether or not a form arrives.",
+  funded: "What you've paid into GuildPost to fund quests: base pay plus any bonus cap, charged when you fund. This is what shows on your bank or card statement. Released to creators is what has since gone to them; the rest is held or comes back to you.",
+  accounting: "Proposed. Exports cover your whole account for the period you pick; Compare and Filter by don't apply. Plan and processing fees aren't included because prices haven't been set. Have your accountant confirm how to record these before you rely on them.",
   compare: "Previous period: the same length of time just before. Same period last year: the same dates a year earlier. Periods that end today compare the same number of days, so a partial year never looks like a drop."
 });
 Object.assign(INFO_LABEL, {
   held: "About funds held", costPerPiece: "About cost per piece", productCredit: "About product credit",
-  payoutStages: "About payout stages", taxForms: "About tax forms", compare: "About comparisons"
+  payoutStages: "About payout stages", taxForms: "About tax forms", compare: "About comparisons",
+  funded: "About funded", accounting: "About accounting exports"
 });
 
 /* ---------- Sample history ---------- */
@@ -226,6 +229,11 @@ function sumMoves(rows, rg, now) {
   t.cash = t.base + t.bonus + t.killFee;
   return t;
 }
+/* Funding: base pay plus any bonus cap, charged to the business when it funds a quest.
+   Every funded dollar later goes to the creator or back to the business. */
+const fundAmount = r => r.quest.base + (r.quest.bonus ? r.quest.bonus.cap : 0);
+const fundedIn = (rows, rg, now) => rg ? rows.reduce((s, r) => s + (r.funded <= now && inRange(r.funded, rg) ? fundAmount(r) : 0), 0) : null;
+
 /* Calendar months inside a range, each clipped to the range. */
 function monthsIn(rg) {
   const out = [];
@@ -312,10 +320,74 @@ function filterRow(st, appliesTo, on = true) {
     <div class="dash-export" role="group" aria-label="Export">
       <button type="button" class="btn small" data-dash-print>Report (PDF)</button>
       <button type="button" class="btn small" data-dash-csv>Data (CSV)</button>
+      ${st.side === "business" ? `<button type="button" class="btn small" aria-expanded="false" aria-controls="dash-acct" data-dash-acct>For accounting</button>` : ""}
     </div>
     <p class="dash-applies small muted">${rangeLabel(st.rg)}${st.cmp ? `, compared with ${rangeLabel(st.cmp)}` : ""}${st.by ? `. ${esc(byLabel(st.allRows, st.side, st.by))} only` : ""}. Applies to ${appliesTo}. ${info("compare")}</p>
     ${st.cmpShort ? `<p class="small notice-soft dash-short">${st.cmpShort}</p>` : ""}
+    ${st.side === "business" ? acctPanel(st) : ""}
   </div>`;
+}
+
+/* Accounting exports (proposal): a full transactions file, and a QuickBooks Online upload file. */
+function acctPanel(st) {
+  return `<div class="dash-acct" id="dash-acct" hidden>
+    <h3>Bring this into your accounting software ${info("accounting")}</h3>
+    <p class="small muted">${PERIODS[st.period]}, ${rangeLabel(st.rg)}, whole account.</p>
+    <div class="dash-acct-btns">
+      <button type="button" class="btn small" data-acct-csv="full">Transactions (CSV)</button>
+      <button type="button" class="btn small" data-acct-csv="qbo">QuickBooks Online (CSV)</button>
+    </div>
+    <details class="dash-acct-how small">
+      <summary>How to set this up</summary>
+      <p class="notice-soft"><b>Proposed setup.</b> A common way to handle a platform balance; have your accountant confirm it for your business.</p>
+      <ol>
+        <li>In your accounting software, add an account called "GuildPost balance". In QuickBooks Online it's usually set up like a bank account.</li>
+        <li>Download the QuickBooks Online file and upload it into that account. It uses QuickBooks' three-column layout: Date, Description, Amount.</li>
+        <li><b>Funding</b> lines (plus) match the charges on your bank or card statement. Record them as transfers from that account, so they aren't counted twice.</li>
+        <li><b>Released</b> lines (minus) are your costs: base pay, bonuses and kill fees. Your accountant picks the category; the Transactions file suggests one.</li>
+        <li><b>Returned to you</b> lines (minus) are transfers back to your bank or card.</li>
+        <li>Product credit isn't cash, so it's only in the Transactions file. Your accountant can record it at what it cost you.</li>
+      </ol>
+      <p>The GuildPost balance in your books should match <b>Held now</b> on the Funds held tab. Every line has a transaction ID, so a line already entered is easy to spot.</p>
+    </details>
+  </div>`;
+}
+
+/* One entry per money movement, from the business's side: + into the GuildPost balance, − out of it. */
+const txId = (r, kind) => { // stable ID from the engagement and the kind of movement
+  let h = 2166136261; for (const ch of `${r.quest.key}|${r.creatorId || ""}|${r.funded.getTime()}|${r.approved.getTime()}|${kind}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return "TX-" + (h >>> 0).toString(36).toUpperCase().padStart(7, "0");
+};
+const ACCT_KIND = { fund: "Funding", base: "Base pay released", bonus: "Bonus released", killFee: "Kill fee released", refund: "Returned to you", loot: "Product credit (not cash)" };
+const ACCT_CAT = { fund: "Transfer from your bank or card", base: "Advertising & marketing", bonus: "Advertising & marketing", killFee: "Advertising & marketing", refund: "Transfer to your bank or card", loot: "Advertising & marketing (at your cost)" };
+function acctEntries(rows, now) {
+  const out = [];
+  rows.forEach(r => {
+    if (r.funded <= now) out.push({ r, kind: "fund", date: r.funded, amount: fundAmount(r) });
+    moves(r, now).forEach(m => out.push({ r, kind: m.kind, date: m.date, amount: m.kind === "loot" ? 0 : -m.amount, retail: m.kind === "loot" ? m.amount : 0 }));
+  });
+  return out.sort((a, z) => a.date - z.date || (a.kind === "fund" ? -1 : 1));
+}
+const acctDesc = e => `${ACCT_KIND[e.kind]}: ${e.r.quest.title} (${e.r.creatorId ? creator(e.r.creatorId).name : "Another creator"})`;
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const usDay = d => `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${d.getFullYear()}`;
+const dollars = n => n.toFixed(2);
+
+function acctCsv(st, kind) {
+  const all = acctEntries(st.allRows, st.now), inP = all.filter(e => inRange(e.date, st.rg));
+  if (kind === "qbo") // QuickBooks Online's three-column layout; nothing else may be in the file
+    return [["Date", "Description", "Amount"], ...inP.filter(e => e.kind !== "loot").map(e => [usDay(e.date), `${acctDesc(e)} ${txId(e.r, e.kind)}`, dollars(e.amount)])].map(csvLine).join("\r\n");
+  const opening = all.filter(e => e.date < st.rg.start).reduce((s, e) => s + e.amount, 0);
+  const closing = opening + inP.reduce((s, e) => s + e.amount, 0);
+  const L = [["GuildPost demo transactions: sample data, fictional, not a real record"],
+    ["Account", findBiz(viewAs.id).name], ["Period", `${PERIODS[st.period]} (${rangeLabel(st.rg)})`],
+    ["Opening GuildPost balance (USD)", dollars(opening)], ["Closing GuildPost balance (USD)", dollars(closing)],
+    ["Plan and processing fees", "Prices not set; not included"], [],
+    ["Date", "Transaction ID", "Type", "Description", "Quest", "Creator", "Amount (USD, + into GuildPost balance, - out)", "Non-cash retail value (USD)", "Status", "Statement", "Suggested category"]];
+  inP.forEach(e => L.push([isoDay(e.date), txId(e.r, e.kind), ACCT_KIND[e.kind], acctDesc(e), e.r.quest.title,
+    e.r.creatorId ? creator(e.r.creatorId).name : "Another creator", dollars(e.amount), e.retail ? dollars(e.retail) : "",
+    "Completed", `ST-${isoDay(e.date).slice(0, 7)}`, ACCT_CAT[e.kind]]));
+  return L.map(csvLine).join("\r\n");
 }
 
 /* Header and footnotes that only appear in the printed (PDF) report. */
@@ -482,6 +554,7 @@ function bizDashboard(b, params) {
   const st = dashState(params, ledger().filter(r => r.quest.businessId === b.id), "business");
   const { now, rg, cmp } = st;
   const t = sumMoves(st.rows, rg, now), p = sumMoves(st.rows, cmp, now);
+  t.fund = fundedIn(st.rows, rg, now); if (p) p.fund = fundedIn(st.rows, cmp, now);
   const rows = st.allRows; // snapshots ignore the filters
 
   // Funds held today
@@ -535,19 +608,20 @@ function bizDashboard(b, params) {
 
     <section ${tabs.panel("spend")}>
       <div class="dash-head"><h2 id="h-spend">Spend summary</h2></div>
-      <p class="muted small">${PERIODS[st.period]}, ${rangeLabel(rg)}. Counted when money reaches the creator.</p>
+      <p class="muted small">${PERIODS[st.period]}, ${rangeLabel(rg)}. Funded counts the day you paid in; released counts the day money reached the creator.</p>
       <div class="stats dash-stats">
-        ${sumTile("Paid to creators", "cash", t, p, st, null)}
-        ${sumTile("Base pay", "base", t, p, st, null)}
-        ${sumTile("Performance bonuses", "bonus", t, p, st, null)}
-        ${sumTile("Kill fees", "killFee", t, p, st, null)}
+        ${sumTile(`Funded from your account ${info("funded")}`, "fund", t, p, st, null)}
+        ${sumTile("Released to creators", "cash", t, p, st, null)}
+        ${sumTile("Base pay released", "base", t, p, st, null)}
+        ${sumTile("Bonuses released", "bonus", t, p, st, null)}
       </div>
       <ul class="dash-extra small">
-        <li>Product or store credit given: <b>${money(t.loot)}</b> retail value${prevNote(p, "loot")} ${info("productCredit")}</li>
+        <li>Kill fees released: <b>${money(t.killFee)}</b>${prevNote(p, "killFee")}</li>
         <li>Returned to you: <b>${money(t.refund)}</b> (unearned bonuses and the rest of base pay on rejected work)${prevNote(p, "refund")}</li>
-        <li>Plan fee (${esc(b.plan)}): <span class="ph">price to be set</span></li>
+        <li>Product or store credit given: <b>${money(t.loot)}</b> retail value${prevNote(p, "loot")} ${info("productCredit")}<br><span class="muted">Your books usually record this at what it cost you, not retail. Ask your accountant.</span></li>
+        <li>Total program cost: <b>${money(t.cash)}</b> released to creators, plus your cost of the product credit, plus the ${esc(b.plan)} plan fee and processing fees (<span class="ph">prices to be set</span>)</li>
       </ul>
-      ${trendChart(st, ["base", "bonus", "killFee"], "Paid to creators")}
+      ${trendChart(st, ["base", "bonus", "killFee"], "Released to creators")}
     </section>
 
     <section ${tabs.panel("held")}>
@@ -714,8 +788,9 @@ const KIND_CSV = { base: "Base pay", bonus: "Performance bonus", killFee: "Kill 
 function dashCsv(st) {
   const isBizSide = st.side === "business", who = isBizSide ? findBiz(viewAs.id).name : creator(viewAs.id).name;
   const t = sumMoves(st.rows, st.rg, st.now), p = sumMoves(st.rows, st.cmp, st.now);
-  const kinds = isBizSide ? ["cash", "base", "bonus", "killFee", "loot", "refund"] : ["cash", "base", "bonus", "killFee", "loot"];
-  const names = { cash: isBizSide ? "Paid to creators" : "Cash earned", ...KIND_CSV };
+  const kinds = isBizSide ? ["fund", "cash", "base", "bonus", "killFee", "loot", "refund"] : ["cash", "base", "bonus", "killFee", "loot"];
+  const names = { cash: isBizSide ? "Released to creators" : "Cash earned", fund: "Funded from your account", ...KIND_CSV };
+  if (isBizSide) { t.fund = fundedIn(st.rows, st.rg, st.now); if (p) p.fund = fundedIn(st.rows, st.cmp, st.now); }
   const L = [];
   L.push(["GuildPost demo dashboard data: sample data, fictional, not a real record"]);
   L.push(["Account", who], ["Period", `${PERIODS[st.period]} (${rangeLabel(st.rg)})`]);
@@ -763,6 +838,15 @@ window.addEventListener("afterprint", () => { openedForPrint.forEach(d => { d.op
 
 document.addEventListener("click", e => {
   if (e.target.closest("[data-dash-print]")) { window.print(); return; }
+  const ab = e.target.closest("[data-dash-acct]");
+  if (ab) { const open = ab.getAttribute("aria-expanded") !== "true"; ab.setAttribute("aria-expanded", open); document.getElementById("dash-acct").hidden = !open; return; }
+  const ac = e.target.closest("[data-acct-csv]");
+  if (ac && isBiz()) {
+    const st = currentState(), kind = ac.dataset.acctCsv;
+    download(`guildpost-demo-${kind === "qbo" ? "quickbooks" : "transactions"}-${isoDay(st.rg.start)}-to-${isoDay(st.rg.end)}.csv`, acctCsv(st, kind));
+    toast(kind === "qbo" ? "Downloaded the QuickBooks Online file" : "Downloaded the transactions file");
+    return;
+  }
   if (e.target.closest("[data-dash-csv]") && !isGuest()) {
     const st = currentState();
     download(`guildpost-demo-${st.side}-${st.period}${st.cmp ? "-vs-" + st.compare : ""}-${st.now.toISOString().slice(0, 10)}.csv`, dashCsv(st));

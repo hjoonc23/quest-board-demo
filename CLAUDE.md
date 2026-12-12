@@ -105,7 +105,7 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   building (2026-12-12): a filter row (8 period presets, compare with none /
   previous period / same period last year, one filter-by), change lines on tiles, a
   running-total comparison chart, Report (PDF via print) and Data (CSV) exports, and 36
-  months of sample history. Defaults Claude chose: no comparison; whole finished months for
+  months of sample history; later the same day: dashboard tabs (sliding tab bar), the Spend tab revision (Funded vs Released) and Phase 1 accounting exports (transactions CSV with IDs, QuickBooks Online 3-column CSV); a direct QuickBooks/Xero connection and a public API are proposals for the real app. Defaults Claude chose: no comparison; whole finished months for
   "last X months". Money in the demo (`data.js`): base pay held until
   approval, per-result bonus up to a funded cap (unearned refunded), product credit
   ("Loot") at retail value as taxable income, 30% kill fee; plan/service fees not set.

@@ -1050,6 +1050,15 @@ fieldset.check-me { border-radius: .75rem; }
 .dash-export { display: flex; gap: .5rem; margin-left: auto; }
 .dash-export .btn { min-height: 2.25rem; }
 .dash-applies { flex-basis: 100%; margin: 0; }
+.dash-acct { flex-basis: 100%; border-top: 1px solid var(--line); padding-top: .75rem; }
+.dash-acct h3 { font-size: 1rem; margin: 0 0 .15rem; }
+.dash-acct-btns { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.dash-acct-btns .btn { min-height: 2.25rem; }
+.dash-acct-how summary { cursor: pointer; padding: .4rem 0; min-height: 1.75rem; color: var(--wine); font-weight: 600; }
+.dash-acct-how ol { padding-left: 1.25rem; margin: .5rem 0; }
+.dash-acct-how li { margin-bottom: .35rem; }
+.dash-acct-how .notice-soft { padding: .5rem .75rem; border-radius: var(--radius-sm); }
+.dash-export .btn[aria-expanded=true] { background: var(--wine-fill); color: #fff; border-color: var(--wine-fill); }
 .dash-short { flex-basis: 100%; margin: 0; padding: .5rem .75rem; border-radius: var(--radius-sm); }
 .dash-delta { font-size: .8rem; line-height: 1.35; font-weight: 600; order: 3; }
 .dash-delta.good { color: var(--sage); }
@@ -1086,6 +1095,8 @@ fieldset.check-me { border-radius: .75rem; }
   .dash-filters .dash-field:nth-of-type(3) { flex-basis: 100%; }
   .dash-export { margin-left: 0; width: 100%; }
   .dash-export .btn { flex: 1; }
+  .dash-export { flex-wrap: wrap; }
+  .dash-export [data-dash-acct] { flex-basis: 100%; }
   .dash-lineplot { margin-right: 3.75rem; }
 }
 @media (forced-colors: active) { .dash-lineplot .ln.cur { stroke: CanvasText; } .dash-lineplot .ln.cmp { stroke: GrayText; } }
