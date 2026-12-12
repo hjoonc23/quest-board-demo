@@ -157,10 +157,13 @@ const LEGAL = {
         <tr><td><code>qb_consent</code></td><td>Remembers your storage choice</td><td>Necessary, All</td></tr>
         <tr><td><code>qb_a11y</code></td><td>Your accessibility settings</td><td>Necessary, All</td></tr>
         <tr><td><code>qb_viewas</code></td><td>Whether you're signed in, and as whom</td><td>Necessary, All</td></tr>
+        <tr><td><code>qb_display</code></td><td>Your theme and where the floating buttons sit</td><td>Necessary, All</td></tr>
         <tr><td><code>qb_tab_session</code></td><td>Sign-in for this tab only (when “Keep me signed in” is off); cleared when the tab closes</td><td>Session storage</td></tr>
         <tr><td><code>qb_accounts</code>, <code>qb_settings</code></td><td>Demo accounts you create and their settings (passwords as hashes only)</td><td>All</td></tr>
         <tr><td><code>qb_quests</code>, <code>qb_trackers</code>, <code>qb_creatorState</code></td><td>Quests, workrooms and progress in the demo</td><td>All</td></tr>
         <tr><td><code>qb_dashboard</code></td><td>Which cards your dashboard shows, and in what order</td><td>All</td></tr>
+        <tr><td><code>qb_favorites</code>, <code>qb_templates</code></td><td>Your saved favorites and quest templates</td><td>All</td></tr>
+        <tr><td><code>qb_dataversion</code></td><td>Which version of the demo data your browser holds, so old saved data can be reset after an update</td><td>All</td></tr>
       </tbody></table></div>
     <p>Choose <b>None</b> to remove everything. <button class="btn small" data-open="cookies">Change storage choices</button></p>
     <p class="small muted">The real app will list its cookies here, including sign-in cookies and any provider cookies (for example, Stripe's fraud-prevention cookies on payment pages).</p>
