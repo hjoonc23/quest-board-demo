@@ -1,10 +1,13 @@
-# GuildPost — clickable demo v0.07.1
+# GuildPost — clickable demo v0.07.2
 
 A clickable prototype of a quest board where businesses post paid content quests and verified creators ("adventurers") take them on. **Everything is fictional**: no real accounts, money or uploads.
 
 Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01/)
 
 The name GuildPost is likely but still needs a trademark check.
+
+## What's new in v0.07.2
+- **Accessibility fixes** from the automatic check: the logo link is now named by its visible text, "GuildPost" (it was "GuildPost home", which didn't match what's on screen, a problem for voice-control users), and the sample quest on the homepage is labelled as a group, so screen readers announce it.
 
 ## What's new in v0.07.1
 - **Saltmeadow Olive Mill is on the Pro plan.** Its live quest pays a performance bonus, which is a Pro feature, so the plan now matches. Because the sample history follows each business's plan, all the fictional report figures shift a little.

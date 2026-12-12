@@ -414,7 +414,7 @@ function pageHome() {
         </div>
         <ul class="trust-row"><li>Verified accounts</li><li>Written agreements</li><li>Payment held until approval</li></ul>
       </div>
-      <div class="hero-card" aria-label="Sample quest">
+      <div class="hero-card" role="group" aria-label="Sample quest (fictional)">
         ${questCard(sample, true)}
         <p class="muted small center">Sample quest (fictional)</p>
       </div>
@@ -1414,7 +1414,7 @@ function render(keepScroll) {
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.07.1";
+  document.title = (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) + " · " : "") + "GuildPost · Demo v0.07.2";
 
   if (parts[0] === "board") { renderBoardGrid(); bindToolbar("#boardTools", "board", renderBoardGrid); }
   if (parts[0] === "creators") { renderRosterGrid(); bindToolbar("#rosterTools", "creators", renderRosterGrid); }
