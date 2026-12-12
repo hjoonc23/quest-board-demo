@@ -1,10 +1,22 @@
-# GuildPost — clickable demo v0.07.4
+# GuildPost — clickable demo v0.07.5
 
 A clickable prototype of a quest board where businesses post paid content quests and verified creators ("adventurers") take them on. **Everything is fictional**: no real accounts, money or uploads.
 
 Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01/)
 
 The name GuildPost is likely but still needs a trademark check.
+
+## What's new in v0.07.5
+- **Directory replaces Creators.** One menu item, two tabs: **Creators** and **Businesses**. Sign in to use it; guests don't see it. The old `#/creators` address still works and opens the Directory.
+- **Who sees whom.** Businesses see every creator. Creators see each other's public profiles (never earnings or who they've worked with), unless a creator turns on **Hide me from other creators** in Settings > Privacy & data. That also keeps other creators off their profile page.
+- **Businesses choose to be listed.** Nothing is shown until a business opts in. Settings > Privacy & data has a grid: rows are **List my business**, **Category**, **Town** and **Active quests**; columns are **Creators** and **Other businesses**. Everything starts off, and a column's other boxes only work once "List my business" is ticked in it. Creators always see live quests. A preview under the grid shows how creators and other businesses see you before you save. Business cards aren't links for other businesses.
+- **Guests see no quests.** The Quest Board and quest pages ask you to sign in first, and business profiles hide their open quests from guests. (The homepage's sample quest card stays: it's an illustration.)
+- **Verify your ID to see the details.** Creators without a verified ID see each quest's title, business, tier, category and town, but not the pay, product credit, deliverables or terms, and can't ask questions. Verifying (simulated in the demo) shows everything.
+- **Each quest picks who sees the pay:** every verified creator, or only creators who qualify. One sample quest (Harvest Crush Behind the Scenes) is set to "only creators who qualify". Other businesses see a business's quests only if it ticked **Active quests** for them, and never see the pay.
+- **Terms (draft):** a business, or anyone acting for one, may not create, hold or use a creator account to see other businesses' quests or pay.
+- Stored sample data restarts once (data version 4), because quests gained the pay setting.
+- The footer's **Page directory** (the list of every page) moved to `#/pages`, since `#/directory` is now the Directory.
+- Some sample businesses start listed and some don't (fictional starting choices in `data.js`), so both cases show up.
 
 ## What's new in v0.07.4
 - **"B Tier", not "Tier B".** The letter comes first for every tier (D, C, B, A, S, S+): badges, filters, rank pages, quest checks and reports (screen readers hear "B Tier"). Screens keep "B Tier" everywhere for consistency; the Guide uses the grammatical hyphen when the tier comes before a noun ("B-Tier quests").

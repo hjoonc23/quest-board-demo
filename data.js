@@ -83,6 +83,7 @@ const INFO = {
   hashtags: "Choose the hashtags you need, let the creator pick their own, or both. Write them with or without #, separated by spaces or commas. The #ad or Paid Partnership label is always required on top of these.",
   tagbiz: "Whether the creator must tag or @mention your business account in the post. Add the handle so creators get it right.",
   templates: "Save any quest as a template to reuse it. A template keeps the requirements, deliverables, checklist, tags, pay and terms. Dates are cleared, and the fields that usually change are highlighted so you check them before posting.",
+  payvis: "Every verified creator: anyone with a verified ID sees the pay, so creators below the tier can see what they're working toward. Only creators who qualify: creators who can't take this quest see the rest of the brief but not the pay. Other businesses never see your pay, whichever you choose.",
   satisfaction: "Average of your last 50 ratings (or all, if fewer) × 20. A 4.5-star average is 90. Ratings under dispute don't count until resolved. It's a gate for ranking up, separate from XP."
 };
 
@@ -92,7 +93,8 @@ const INFO_LABEL = {
   slots: "About creator slots", usage: "About usage rights", live: "About how long the post stays up", killfee: "About the kill fee",
   bonus: "About bonuses", loot: "About product credit", checklist: "About the review checklist", deadline: "About deadlines",
   custom: "About custom terms", stages: "About quest stages", rank: "About ranks", businesses: "About distinct businesses",
-  hashtags: "About hashtags", tagbiz: "About tagging your business", templates: "About templates", satisfaction: "About the satisfaction score"
+  hashtags: "About hashtags", tagbiz: "About tagging your business", templates: "About templates", satisfaction: "About the satisfaction score",
+  payvis: "About who sees the pay"
 };
 
 /* ---------- Businesses ---------- */
@@ -119,6 +121,30 @@ const BUSINESSES = [
     verified: ["Business registration", "Owner ID"], rating: 4.6, questsPosted: 7,
     about: "Mud baths and mineral pools in a restored 1920s bathhouse." }
 ];
+
+/* ---------- Directory (Joon, 2026-12-13) ----------
+   Fictional starting choices for the sample accounts, so the Directory has something to show.
+   Businesses: nothing is shown unless they opt in. creators / businesses = who can find the listing;
+   category / town = extra details beyond the name. Creators: hideFromCreators (businesses always see them). */
+/* Who sees the pay on a quest (picked per quest when planning it). */
+const PAY_VISIBILITY = { all: "Every verified creator", qualifying: "Only creators who qualify" };
+
+/* Directory choices. A business picks, separately for creators and for other businesses,
+   whether it's listed and what the listing shows. Creators always see live quests, so
+   there's no "quests" choice for them. Everything starts off. */
+const DIRECTORY_DEFAULTS = {
+  business: { creators: false, categoryCreators: false, townCreators: false,
+    businesses: false, categoryBusinesses: false, townBusinesses: false, questsBusinesses: false },
+  creator: { hideFromCreators: false },
+  samples: {
+    "business:b1": { creators: true, categoryCreators: true, townCreators: true },
+    "business:b2": { creators: true, categoryCreators: true, businesses: true, categoryBusinesses: true, questsBusinesses: true },
+    "business:b3": { creators: true, categoryCreators: true, townCreators: true, businesses: true, categoryBusinesses: true, townBusinesses: true },
+    "business:b5": { businesses: true, questsBusinesses: true },
+    "business:b6": { creators: true },
+    "creator:c4": { hideFromCreators: true }
+  }
+};
 
 /* ---------- Quests ----------
    minEngagement = engagement percentile vs. similar-size accounts (0–100).
@@ -190,7 +216,7 @@ const QUESTS = [
     pay: { model: "deliverable", base: 175, bonus: null },
     loot: { item: "Mud bath + mineral soak", value: 150 }, customTerms: "", qa: [] },
 
-  { id: "q8", businessId: "b2", status: "live", hoursAgo: 120, title: "Harvest Crush Behind the Scenes", category: "wine", alcohol: true,
+  { id: "q8", businessId: "b2", status: "live", payVisibility: "qualifying", hoursAgo: 120, title: "Harvest Crush Behind the Scenes", category: "wine", alcohol: true,
     tier: "S", openToRising: false, platforms: [{ p: "youtube", min: 75000 }], minEngagement: 60,
     niches: ["wine", "travel"], otherNiche: "",
     deliverables: ["1 YouTube video (8–15 min) of harvest day", "2 Shorts"],

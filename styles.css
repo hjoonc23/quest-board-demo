@@ -199,6 +199,7 @@ a.quest-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); 
 .money { font: 700 1.6rem/1.1 var(--serif); color: var(--wine); }
 .loot { font-size: .88rem; }
 .loot::before { content: "◆ "; color: var(--gold); }
+.qc-locked { font-size: .88rem; color: var(--mute); font-style: italic; margin: .35rem 0; }
 .qc-meta { margin-top: auto !important; padding-top: .6rem; font-size: .8rem; color: var(--mute); border-top: 1px dashed var(--line); }
 
 .board-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.75rem; align-items: start; }
@@ -261,6 +262,13 @@ a.quest-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); 
 .roster-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); color: var(--ink); }
 .roster-card h3, .roster-card .rc-title { margin: 0; font-size: 1.17rem; }
 .roster-card p { margin: .15rem 0; }
+.roster-card.static:hover { transform: none; box-shadow: var(--shadow); } /* Businesses tab for businesses: not a link */
+/* Directory tabs (links, one page each): same look as the Reports tab bar, not sticky */
+.dir-tabs { display: flex; gap: .25rem; padding: .25rem; margin-bottom: 1rem; background: var(--white); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); max-width: 28rem; }
+.dir-tabs a { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .4rem .75rem; border-radius: 999px; color: var(--wine); font-weight: 600; text-decoration: none; }
+.dir-tabs a:not([aria-current]):hover { background: var(--paper-2); }
+.dir-tabs a[aria-current] { background: var(--wine-fill); color: #fff; }
+.dir-tabs a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 /* ============ Forms ============ */
 .form label { display: block; margin: .85rem 0; font-weight: 600; font-size: .92rem; }
@@ -738,6 +746,10 @@ body.is-user .user-only { display: inline-grid !important; }
 .danger-zone { border-color: #e7b9ae; }
 .notify-table td:not(:first-child), .notify-table th:not(:first-child) { text-align: center; width: 5rem; }
 .notify-table input { width: 1.2rem; height: 1.2rem; accent-color: var(--wine); }
+.dir-grid tbody th { font-weight: 600; }
+.dir-grid input:disabled { opacity: .45; }
+.dir-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 1rem 0; }
+.dir-preview h3 { margin: 0 0 .4rem; }
 .setup-steps { padding-left: 1.2rem; }
 .setup-steps > li { margin-bottom: 1rem; }
 .qr { width: 13rem; max-width: 100%; margin: .75rem 0; background: #fff; border: 1px solid var(--line); border-radius: .75rem; padding: .25rem; }

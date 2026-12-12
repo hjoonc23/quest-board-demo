@@ -97,7 +97,7 @@ const LEGAL = {
   terms: () => `
     <p class="summary"><b>In short:</b> GuildPost connects businesses with creators. Each quest is an agreement between the business and the creator; GuildPost runs the platform and holds payment. Be honest, label sponsored posts, and follow the law.</p>
     ${draftBanner()}
-    <h3>1. Who can use GuildPost</h3><p>You must be 18+, able to form a contract, and in the United States. Businesses must be legitimately operating. One person, one account per role.</p>
+    <h3>1. Who can use GuildPost</h3><p>You must be 18+, able to form a contract, and in the United States. Businesses must be legitimately operating. One person, one account per role. A business, or anyone acting for one, may not create, hold or use a creator account, for example to see other businesses' quests, pay or briefs.</p>
     <h3>2. Your account</h3><p>Keep your sign-in details secure; we strongly recommend two-step verification. You're responsible for activity on your account. Tell us right away about unauthorized use.</p>
     <h3>3. How quests work</h3><p>Businesses post quests; eligible creators apply; the business accepts and funds; both sign the <a href="#/legal/quest-agreement">Standard Quest Agreement</a> plus any custom terms. GuildPost isn't a party to that agreement but provides the tools, payment holding and dispute review.</p>
     <h3>4. Payments and fees</h3><p>Payments run through our payment provider. Funds are held until approval and released as the quest agreement says. Plan fees and any service fees: ${PH("to be set")}. Don't arrange payment for GuildPost quests outside GuildPost.</p>
@@ -120,6 +120,7 @@ const LEGAL = {
     <h3>5. Using content</h3><p>Use content only within the usage rights you bought. Request removal through GuildPost, not by pressuring creators.</p>
     <h3>6. Alcohol and regulated products</h3><p>Alcohol quests are limited to ID-verified creators 21+ with mostly 21+ audiences. Product given as payment must comply with alcohol beverage laws.</p>
     <h3>7. Ratings</h3><p>Rate creators honestly. Ratings can be disputed and are paused until resolved.</p>
+    <h3>8. Creator accounts and other businesses' quests</h3><p>Don't create, hold or use a creator account for your business, or ask a creator to share what they see. Other businesses' quests, pay and briefs are shown only where those businesses chose to show them.</p>
     ${attorney("California ABC tied-house and free-goods rules for wine given as payment; FTC Endorsement Guides responsibilities for advertisers; NYC and Los Angeles freelance-worker written-contract and payment-timing rules for creators there.")}
   `,
   adventurer: () => `
@@ -183,10 +184,10 @@ const LEGAL = {
   `
 };
 
-function pageDirectory() {
+function pageSiteMap() { // "Page directory" in the footer; at #/pages since v0.07.5 (#/directory is the Directory)
   const signedIn = !isGuest();
   const groups = [
-    ["Explore", [["#/", "Home"], ["#/board", "Quest Board"], ["#/creators", "Creators"], ["#/plans", "Plans"], ["#/guide", "Guide"], ["#/guide#xp", "How ranks, tiers and XP work"], ["#/guide#badges", "Achievements and badges (proposal)"], ["#/settings/display", "Display: theme and button positions"]]],
+    ["Explore", [["#/", "Home"], ["#/board", "Quest Board"], ["#/directory", "Directory"], ["#/plans", "Plans"], ["#/guide", "Guide"], ["#/guide#xp", "How ranks, tiers and XP work"], ["#/guide#badges", "Achievements and badges (proposal)"], ["#/settings/display", "Display: theme and button positions"]]],
     ["Join and sign in", [["#/join", "Join GuildPost"], ["#/join/merchant", "Create a Merchant account"], ["#/join/adventurer", "Become an Adventurer"], ["#/signin", "Sign in"], ["#/signin?reset=1", "Reset your password"]]],
     ["Your account", signedIn ? [["#/me", "Your profile"], ["#/dashboard", "Dashboard"], ["#/reports", "Reports"], ["#/settings/account", "Settings: Account"], ["#/settings/security", "Settings: Sign-in & security"], ["#/settings/notifications", "Settings: Notifications"], isBiz() ? ["#/settings/billing", "Settings: Billing & plan"] : ["#/settings/payouts", "Settings: Payouts & tax"], ["#/settings/display", "Settings: Display"], ["#/settings/privacy", "Settings: Privacy & data"], ["#/favorites", "Favorites"]].concat(isBiz() ? [["#/plan", "Plan a quest"], ["#/plan?tpl=t-b1-1", "Plan a quest from a template"]] : []) : [["#/signin?next=%23%2Fsettings", "Sign in to see your account pages"]]],
     ["Examples", [["#/quest/q1", "A quest page"], ["#/preview/q1", "A quest preview"], ["#/business/b1", "A business profile"], ["#/creator/c6", "An Elite creator's profile"]]],
@@ -204,6 +205,6 @@ function pageDirectory() {
   const prevRoutes = window.ROUTES;
   window.ROUTES = (parts, params) => Object.assign(prevRoutes(parts, params), {
     legal: () => parts[1] && LEGAL[parts[1]] ? legalShell(parts[1], LEGAL[parts[1]]()) : pageLegalIndex(),
-    directory: pageDirectory
+    pages: pageSiteMap
   });
 }
