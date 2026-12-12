@@ -1,4 +1,4 @@
-# GuildPost — clickable demo v0.06
+# GuildPost — clickable demo v0.06.5
 
 A clickable prototype of a quest board where businesses post paid content quests and verified creators ("adventurers") take them on. **Everything is fictional**: no real accounts, money or uploads.
 
@@ -6,7 +6,21 @@ Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01
 
 The name GuildPost is likely but still needs a trademark check.
 
-## What's new in v0.06
+## What's new in v0.06.5
+- **Calmer corners on phones:** floating buttons are solid, step aside while you scroll down, and come back when you scroll up or stop. The "+" button is hidden on Plan a quest, and the profile button is hidden on your own profile.
+- **Review fixes:** legal and settings links wrap on phones; the template row fits a 390px screen; each info button names its topic and has a 28px tap area; badge contrast is fixed (dark gold; badges not yet earned keep full-contrast text and show a dashed ring); counts read correctly ("1 creator qualifies"); businesses see plain terms instead of Bounty, Loot and rank jargon, while creators keep the guild words; a full-width XP bar that reads "1,400 of 4,000 XP".
+- **Accessibility fixes from an automated (axe) check:** banner landmark, heading order, a page heading in the workroom, a labelled group for the theme choice, focusable tables, and a readable attorney note in dark mode.
+
+## v0.06.4
+- **Display settings, by corner:** each corner lists its buttons with arrows to reorder them, a "Move to" menu and an "Add a button" menu. Lists read in screen order (bottom corners top to bottom, top corners left to right), matching the phone preview. Back to top takes no room until you scroll, so it never leaves a gap in a stack. Older saved layouts are converted.
+
+## v0.06.3
+- **Every floating button moves on its own:** on phones, menu, profile, plan a quest, accessibility and back to top can each go in any corner (Settings > Display); buttons sharing a corner line up together. This replaces the two groups described under v0.06, and older saves are split automatically.
+- **Top bar on desktop:** the +, profile and menu buttons are matching circles that behave alike: they grow on hover and show a drop-down label or the menu. Hovering the menu button shows "Menu"; clicking turns its lines into an X and drops the menu.
+- **Plans** is out of the menu. It's still on the home page and under Billing & plan for businesses.
+- Asset links carry a version number, so browsers don't mix old and new files.
+
+## v0.06
 - **Desktop menu:** the row of nav links is gone. A three-line menu button at the top right opens the menu when you rest the pointer on it (click or keyboard work too, and a click keeps it open). It includes Favorites, Display, Settings and a clear **Sign out**.
 - **Display settings** (Settings > Display, also from the menu and the accessibility panel, and available signed out): **Light, Dark or System** theme, and **button positions** for phones. Put the menu buttons and the accessibility button in any of the four corners; moving one into the other's corner swaps them. Top corners line the buttons up in a row under the top bar. Saved as necessary storage, like accessibility settings. Light stays the default.
 - **Hashtags and tags** on "Plan a quest": set required hashtags, let the creator choose, or both; choose whether the post must tag your business and which account. Shown on the quest page and in the agreement.
@@ -14,6 +28,7 @@ The name GuildPost is likely but still needs a trademark check.
 - **Favorites:** Merchants can favorite Adventurers and Adventurers can favorite Merchants, from profiles and quest pages. A Favorites page lists them, the Creators page can filter to favorites, and the Quest Board can show only quests from favorite businesses. Favorites are private.
 - **Achievements and badges (proposal):** the Guide lists every badge with how it's earned, marked "In demo" or "Proposed".
 - Fixed: the "Why a different tier?" field showed even when it wasn't needed.
+- Fixed: "I'm a creator" on the home page opened the Creators directory; it now scrolls to the For creators section.
 
 ## v0.05
 - **Settings** (gear icon, or the menu): profile, sign-in email (re-verified by code), password, phone number for recovery (simulated text code), notification email and per-type email/text choices, billing details and plan (businesses), payouts and mailing address (creators), data download, and account deletion.
