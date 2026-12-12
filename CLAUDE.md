@@ -116,6 +116,9 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
     (creators, other businesses) can find it. Guests: no directory. Claude's choices, not confirmed: the two
     "who can find you" boxes double as the listing switch (no separate on/off); town is a third opt-in; the
     switches live in Settings > Privacy & data; business cards aren't links for other businesses.
+  - **Guests see no quests** (Joon, 2026-12-13; not built yet): "join to play". The Quest Board and quest
+    pages need sign-in. Proposed, not decided: an "Active quests" row in the Directory grid letting a business
+    hide its live quests from other businesses (creators always see them); per-quest invite-only for any tier.
   - Desktop top bar: +, profile and menu are matching circles that grow on hover with a
     drop-down label; menu is a wine circle whose lines turn into an X when opened.
 
