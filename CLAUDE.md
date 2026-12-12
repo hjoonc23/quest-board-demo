@@ -101,7 +101,12 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   quarterly set-aside reminder (creator picks the %), earnings by tier/business, kill fees
   and revisions. Suggested first build: reports 1–3 for each, all labeled fictional.
   That first build exists as v0.07 (`reports.js`, branch `claude/guildpost-handoff-oyyiag`),
-  still a proposal: waits on Joon's feedback on the list and the dashboards. Money in the demo (`data.js`): base pay held until
+  still a proposal: waits on Joon's feedback on the list and the dashboards. Joon approved
+  building (2026-12-12): a filter row (8 period presets, compare with none /
+  previous period / same period last year, one filter-by), change lines on tiles, a
+  running-total comparison chart, Report (PDF via print) and Data (CSV) exports, and 36
+  months of sample history. Defaults Claude chose: no comparison; whole finished months for
+  "last X months". Money in the demo (`data.js`): base pay held until
   approval, per-result bonus up to a funded cap (unearned refunded), product credit
   ("Loot") at retail value as taxable income, 30% kill fee; plan/service fees not set.
   Who issues which tax form is an open question for an accountant or attorney.

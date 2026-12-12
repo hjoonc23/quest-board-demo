@@ -1,10 +1,15 @@
 /* ============================================================
    GuildPost demo v0.07 — dashboards and financial reports (PROPOSAL)
    Joon hasn't approved the report list or the dashboard layout yet.
+
    One page, #/dashboard, that shows a Merchant or an Adventurer the
    reports that fit their side:
      Business: spend summary, funds held and committed, cost per quest
      Creator:  earnings summary, payout status, year-end tax summary
+   A shared filter row (period, comparison, filter by) drives the summary
+   and cost reports; the "as of today" snapshots ignore it. Exports: a
+   printable PDF report and a CSV of the payments behind it.
+
    Every figure comes from one shared, fictional sample history plus any
    quests moved along in the workroom, so both sides always agree.
    ============================================================ */
@@ -13,12 +18,13 @@
 const BONUS_WINDOW_DAYS = 60;   // how long bonus results are tracked after approval
 const PAYOUT_DELAY_DAYS = 3;    // approval → base pay released
 const KILL_FEE_SHARE = 0.3;     // matches INFO.killfee
-const HISTORY_MONTHS = 18;
+const HISTORY_MONTHS = 36;      // enough for "last year vs the year before"
 
 /* IRS information-return thresholds, by tax year (payments made in that year).
    1099-NEC: $600 through 2025; $2,000 for 2026; $2,100 for 2027 (One Big Beautiful Bill Act).
    1099-K: more than $20,000 AND more than 200 transactions (reinstated retroactively). */
 const TAX_THRESHOLDS = {
+  2024: { nec: 600, k: "more than $20,000 and more than 200 transactions" },
   2025: { nec: 600, k: "more than $20,000 and more than 200 transactions" },
   2026: { nec: 2000, k: "more than $20,000 and more than 200 transactions" },
   2027: { nec: 2100, k: "more than $20,000 and more than 200 transactions" }
@@ -29,11 +35,12 @@ Object.assign(INFO, {
   costPerPiece: "Cash paid (base, bonuses and kill fees) divided by the pieces you can use. Work rejected with a kill fee stays with the creator, so it adds cost but no pieces.",
   productCredit: "Products, experiences or store credit at retail value. It isn't cash, but it counts as the creator's taxable income.",
   payoutStages: "Held: the business has paid, and the work is in progress. Approved: the work is approved and your payout is on its way. Bonus tracking: results are still being counted; the final amount is paid when the window ends.",
-  taxForms: "Which form you receive, and from whom, depends on how payments are routed. That's still being decided for GuildPost. Income is taxable whether or not a form arrives."
+  taxForms: "Which form you receive, and from whom, depends on how payments are routed. That's still being decided for GuildPost. Income is taxable whether or not a form arrives.",
+  compare: "Previous period: the same length of time just before. Same period last year: the same dates a year earlier. Periods that end today compare the same number of days, so a partial year never looks like a drop."
 });
 Object.assign(INFO_LABEL, {
   held: "About funds held", costPerPiece: "About cost per piece", productCredit: "About product credit",
-  payoutStages: "About payout stages", taxForms: "About tax forms"
+  payoutStages: "About payout stages", taxForms: "About tax forms", compare: "About comparisons"
 });
 
 /* ---------- Sample history ---------- */
@@ -47,7 +54,10 @@ const SAMPLE_PROFILE = {
   b7: { tiers: { C: 2, D: 1 }, perMonth: 1.1, titles: ["Mud Bath Morning", "Mineral Pool Evening", "Bathhouse History Tour"] }
 };
 
-const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
+const DAY = 864e5;
+const addDays = (d, n) => new Date(d.getTime() + n * DAY);
+const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const daysBetween = (a, b) => Math.round((dayStart(b) - dayStart(a)) / DAY); // whole days, safe across daylight saving
 const round5 = n => Math.round(n / 5) * 5;
 const pick = (weights, r) => {
   const entries = Object.entries(weights), total = entries.reduce((s, [, w]) => s + w, 0);
@@ -57,12 +67,13 @@ const pick = (weights, r) => {
 };
 
 /* Builds every past engagement (one creator on one quest) for every business.
-   Deterministic: the same records on every load, dated relative to today. */
+   Deterministic: the same records on every load, dated relative to today.
+   Fills from the newest month back, so creators with few quests show up recently. */
 function buildHistory(now) {
   let seed = 20261;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const used = {}, rows = [];
-  for (let back = HISTORY_MONTHS - 1; back >= 0; back--) {
+  for (let back = 0; back < HISTORY_MONTHS; back++) {
     const monthStart = new Date(now.getFullYear(), now.getMonth() - back, 1);
     BUSINESSES.forEach(b => {
       const prof = SAMPLE_PROFILE[b.id];
@@ -82,10 +93,10 @@ function buildHistory(now) {
           const funded = addDays(posted, 2 + Math.floor(rand() * 5));
           if (funded > now) continue;
           // Featured creators take quests at tiers they've worked, up to their quest count;
-          // newer creators only appear in recent months. Everyone else is a pool adventurer.
+          // newer creators only appear in recent months. Everyone else is from the wider pool.
           // Uses the starting data, not live progress, so paying a quest never reshuffles the history.
           const eligible = FEATURED_CREATORS.filter(c =>
-            (c.tierCounts || {})[tier] && (used[c.id] || 0) < c.questsDone && back < (c.questsDone < HISTORY_MONTHS ? c.questsDone : 99) &&
+            (c.tierCounts || {})[tier] && (used[c.id] || 0) < c.questsDone && back < (c.questsDone < HISTORY_MONTHS ? c.questsDone : 999) &&
             (b.category !== "wine" || c.age21) && !rows.some(r => r.quest.key === quest.key && r.creatorId === c.id));
           const c = eligible.length && rand() < 0.55 ? eligible[Math.floor(rand() * eligible.length)] : null;
           if (c) used[c.id] = (used[c.id] || 0) + 1;
@@ -133,6 +144,7 @@ function ledger() {
   if (!historyCache || historyCache.day !== now.toDateString()) historyCache = { day: now.toDateString(), rows: buildHistory(now) };
   return historyCache.rows.concat(workroomRows(now));
 }
+const historyStart = now => new Date(now.getFullYear(), now.getMonth() - HISTORY_MONTHS + 1, 1);
 
 /* Money movements from one engagement, on the dates they happen. */
 function moves(r, now) {
@@ -169,113 +181,341 @@ function bonusSoFar(r, now) {
   return Math.floor((r.bonusEarned * share) / r.quest.bonus.perUnit) * r.quest.bonus.perUnit;
 }
 
-/* ---------- Periods ---------- */
-const PERIODS = { month: "This month", quarter: "This quarter", year: "This year", "12m": "Last 12 months" };
+/* ---------- Periods and comparisons ---------- */
+const PERIODS = {
+  mtd: "Month to date", lastmonth: "Last month", qtd: "Quarter to date", ytd: "Year to date",
+  last3: "Last 3 months", last6: "Last 6 months", last12: "Last 12 months", lastyear: "Last year"
+};
+const COMPARES = { none: "No comparison", prev: "Previous period", yoy: "Same period last year" };
+const monthEnd = (y, m) => new Date(y, m + 1, 0, 23, 59, 59, 999);
+/* The same calendar day k months away; the 31st becomes the shorter month's last day. */
+function shiftMonths(d, k) {
+  const y = d.getFullYear(), m = d.getMonth() + k, last = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(d.getDate(), last), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+}
+/* span = how many months "previous period" steps back; toDate = the period ends today.
+   "Last 3/6/12 months" are whole finished months, so they compare cleanly. */
 function periodRange(p, now) {
-  const y = now.getFullYear(), mo = now.getMonth();
-  const start = p === "month" ? new Date(y, mo, 1) : p === "quarter" ? new Date(y, mo - (mo % 3), 1) : p === "12m" ? new Date(y, mo - 11, 1) : new Date(y, 0, 1);
-  const label = p === "month" ? now.toLocaleDateString("en-US", { month: "long", year: "numeric" })
-    : p === "quarter" ? `Q${Math.floor(mo / 3) + 1} ${y}` : p === "12m" ? `${start.toLocaleDateString("en-US", { month: "short", year: "numeric" })} to today` : `${y} so far`;
-  return { start, end: now, label };
+  const y = now.getFullYear(), m = now.getMonth(), q = m - (m % 3);
+  if (p === "mtd") return { start: new Date(y, m, 1), end: now, span: 1, toDate: true };
+  if (p === "lastmonth") return { start: new Date(y, m - 1, 1), end: monthEnd(y, m - 1), span: 1 };
+  if (p === "qtd") return { start: new Date(y, q, 1), end: now, span: 3, toDate: true };
+  if (/^last(3|6|12)$/.test(p)) { const n = +p.slice(4); return { start: new Date(y, m - n, 1), end: monthEnd(y, m - 1), span: n }; }
+  if (p === "lastyear") return { start: new Date(y - 1, 0, 1), end: monthEnd(y - 1, 11), span: 12 };
+  return { start: new Date(y, 0, 1), end: now, span: 12, toDate: true }; // ytd
+}
+/* The comparison window: same elapsed days for to-date periods, whole months otherwise. */
+function compareRange(rg, mode) {
+  if (mode !== "prev" && mode !== "yoy") return null;
+  const k = mode === "prev" ? rg.span : 12;
+  const start = shiftMonths(rg.start, -k);
+  const end = rg.toDate ? shiftMonths(rg.end, -k) : monthEnd(rg.start.getFullYear(), rg.start.getMonth() - k + rg.span - 1);
+  return { start, end, k };
+}
+function rangeLabel(r) {
+  const sameYear = r.start.getFullYear() === r.end.getFullYear();
+  const a = r.start.toLocaleDateString("en-US", sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+  return `${a}–${r.end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
 }
 const inRange = (d, rg) => d >= rg.start && d <= rg.end;
 
 function sumMoves(rows, rg, now) {
   const t = { base: 0, bonus: 0, killFee: 0, loot: 0, refund: 0 };
+  if (!rg) return null;
   rows.forEach(r => moves(r, now).forEach(m => { if (inRange(m.date, rg)) t[m.kind] += m.amount; }));
   t.cash = t.base + t.bonus + t.killFee;
   return t;
+}
+/* Calendar months inside a range, each clipped to the range. */
+function monthsIn(rg) {
+  const out = [];
+  for (let d = new Date(rg.start.getFullYear(), rg.start.getMonth(), 1); d <= rg.end; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+    const end = monthEnd(d.getFullYear(), d.getMonth());
+    out.push({ start: d < rg.start ? rg.start : d, end: end > rg.end ? rg.end : end, month: d });
+  }
+  return out;
+}
+
+/* ---------- "Filter by" ---------- */
+function byOptions(rows, side) {
+  if (side === "business") {
+    const tiers = [...new Set(rows.map(r => r.quest.tier))].sort((a, z) => TIERS.indexOf(a) - TIERS.indexOf(z));
+    const cs = [...new Set(rows.map(r => r.creatorId).filter(Boolean))].map(id => creator(id)).sort((a, z) => a.name.localeCompare(z.name));
+    return [["Tier", tiers.map(t => [`tier:${t}`, `Tier ${t} quests`])],
+      ["Creator", cs.map(c => [`creator:${c.id}`, c.name]).concat(rows.some(r => !r.creatorId) ? [["creator:other", "Other creators"]] : [])]];
+  }
+  const bs = [...new Set(rows.map(r => r.quest.businessId))].map(findBiz).sort((a, z) => a.name.localeCompare(z.name));
+  return [["Business", bs.map(b => [`biz:${b.id}`, b.name])]];
+}
+function applyBy(rows, by) {
+  const [kind, val] = (by || "").split(":");
+  if (kind === "tier") return rows.filter(r => r.quest.tier === val);
+  if (kind === "creator") return rows.filter(r => val === "other" ? !r.creatorId : r.creatorId === val);
+  if (kind === "biz") return rows.filter(r => r.quest.businessId === val);
+  return rows;
+}
+function byLabel(rows, side, by) {
+  for (const [, opts] of byOptions(rows, side)) for (const [v, l] of opts) if (v === by) return l;
+  return "";
+}
+
+/* Reads the filter row's choices from the address, with safe defaults. */
+function dashState(params, rows, side) {
+  const now = new Date();
+  const period = PERIODS[params.get("period")] ? params.get("period") : "ytd";
+  const compare = COMPARES[params.get("compare")] ? params.get("compare") : "none";
+  let by = params.get("by") || "";
+  if (by && !byLabel(rows, side, by)) by = "";
+  const rg = periodRange(period, now), cmp = compareRange(rg, compare);
+  const hs = historyStart(now);
+  return { now, period, compare, by, rg, cmp, side, rows: applyBy(rows, by), allRows: rows,
+    cmpShort: cmp && cmp.start < hs ? `The sample history starts in ${hs.toLocaleDateString("en-US", { month: "long", year: "numeric" })}, so this comparison is incomplete.` : "" };
 }
 
 /* ---------- Small view helpers ---------- */
 const creatorLink = r => r.creatorId ? `<a href="#/creator/${r.creatorId}">${esc(creator(r.creatorId).name)}</a>` : `<span class="muted">Another creator</span>`;
 const bizLink = id => `<a href="#/business/${id}">${esc(findBiz(id).name)}</a>`;
 const questName = r => `${esc(r.quest.title)} ${tierBadge(r.quest.tier)}${r.fromWorkroom ? ` <span class="pill">From your workroom</span>` : ""}`;
-const tile = (label, value, note = "") => `<div class="stat dash-stat"><small>${label}</small><b>${value}</b>${note ? `<span class="muted small">${note}</span>` : ""}</div>`;
 const shortDate = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-function periodPicker(period) {
-  return `<label class="dash-period"><span>Period</span><select data-dash-param="period">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}" ${k === period ? "selected" : ""}>${v}</option>`).join("")}</select></label>`;
+/* Change versus the comparison. upGood: true when a rise is good news (creator earnings);
+   spend and kill fees stay neutral. The sign and words carry the meaning, not color alone. */
+function changeText(cur, prev) {
+  const d = cur - prev;
+  if (d === 0) return { d, txt: "No change" };
+  const sign = d > 0 ? "+" : "−";
+  const pct = prev ? ` (${sign}${Math.abs(Math.round((d / prev) * 100))}%)` : " (new)";
+  return { d, txt: `${sign}${money(Math.abs(d))}${pct}` };
+}
+function deltaLine(cur, prev, st, upGood) {
+  if (prev == null) return "";
+  const { d, txt } = changeText(cur, prev);
+  const cls = d === 0 || upGood == null ? "flat" : (d > 0) === upGood ? "good" : "bad";
+  return `<span class="dash-delta ${cls}"><span aria-hidden="true">${d > 0 ? "▲ " : d < 0 ? "▼ " : ""}</span>${txt} <span class="dash-vs">vs ${COMPARES[st.compare].toLowerCase()}<span class="sr-only"> (${rangeLabel(st.cmp)})</span></span></span>`;
+}
+const tile = (label, value, extra = "") => `<div class="stat dash-stat"><small>${label}</small><b>${money(value)}</b>${extra}</div>`;
+const sumTile = (label, key, t, p, st, upGood) => tile(label, t[key], p ? deltaLine(t[key], p[key], st, upGood) : "");
+const prevNote = (p, key) => p ? ` <span class="muted">(${money(p[key])} in the comparison)</span>` : "";
+
+/* The shared filter row. It drives the summary and cost reports; snapshots ignore it. */
+function filterRow(st, appliesTo) {
+  const sel = (name, label, opts, value, extra = "") => `<label class="dash-field"><span>${label}${extra}</span><select data-dash-param="${name}">${opts}</select></label>`;
+  const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
+  const byOpts = `<option value="">${st.side === "business" ? "All quests" : "All businesses"}</option>` +
+    byOptions(st.allRows, st.side).map(([g, list]) => list.length ? `<optgroup label="${g}">${list.map(([v, l]) => opt(v, l, st.by)).join("")}</optgroup>` : "").join("");
+  return `
+  <div class="dash-filters" role="group" aria-labelledby="dash-filters-h">
+    <h2 class="sr-only" id="dash-filters-h">Report filters</h2>
+    ${sel("period", "Period", Object.entries(PERIODS).map(([v, l]) => opt(v, l, st.period)).join(""), st.period)}
+    ${sel("compare", "Compare with", Object.entries(COMPARES).map(([v, l]) => opt(v, l, st.compare)).join(""), st.compare)}
+    ${sel("by", "Filter by", byOpts, st.by)}
+    <div class="dash-export" role="group" aria-label="Export">
+      <button type="button" class="btn small" data-dash-print>Report (PDF)</button>
+      <button type="button" class="btn small" data-dash-csv>Data (CSV)</button>
+    </div>
+    <p class="dash-applies small muted">${rangeLabel(st.rg)}${st.cmp ? `, compared with ${rangeLabel(st.cmp)}` : ""}${st.by ? `. ${esc(byLabel(st.allRows, st.side, st.by))} only` : ""}. Applies to ${appliesTo}. ${info("compare")}</p>
+    ${st.cmpShort ? `<p class="small notice-soft dash-short">${st.cmpShort}</p>` : ""}
+  </div>`;
 }
 
-/* Monthly columns for the last 12 months: one series, so one color and no legend.
-   Each column is focusable and shows its value on hover or focus; a table view follows. */
-function monthlyChart(rows, now, kinds, title) {
-  const months = [];
-  for (let i = 11; i >= 0; i--) {
-    const start = new Date(now.getFullYear(), now.getMonth() - i, 1), end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
-    const t = sumMoves(rows, { start, end: end > now ? now : end }, now);
-    months.push({ start, value: kinds.reduce((s, k) => s + t[k], 0), current: i === 0 });
-  }
-  const max = Math.max(...months.map(m => m.value), 1);
-  const nice = Math.ceil(max / 500) * 500;
-  const lbl = m => m.start.toLocaleDateString("en-US", { month: "long", year: "numeric" }) + (m.current ? " (so far)" : "");
+/* Header and footnotes that only appear in the printed (PDF) report. */
+function printHead(st, who) {
+  return `<div class="print-only dash-print-head">
+    <p><b>GuildPost demo · Dashboard report</b> · ${esc(who)}</p>
+    <p>Period: ${PERIODS[st.period]} (${rangeLabel(st.rg)})${st.cmp ? ` · Compared with: ${COMPARES[st.compare].toLowerCase()} (${rangeLabel(st.cmp)})` : ""}${st.by ? ` · Filter: ${esc(byLabel(st.allRows, st.side, st.by))}` : ""}</p>
+    <p>Made ${shortDate(st.now)} · Sample data, fictional · Proposed reports, not yet approved</p>
+  </div>`;
+}
+const printFoot = `<div class="print-only dash-print-foot small">
+  <p>Notes: all amounts are fictional demo data. Plan and service fees haven't been set and aren't included. Demo assumptions, not decided: bonus results are tracked for ${BONUS_WINDOW_DAYS} days after approval; base pay is released ${PAYOUT_DELAY_DAYS} days after approval; the kill fee is ${KILL_FEE_SHARE * 100}% of base pay. Drafts approve automatically after 5 days without a reply.</p>
+</div>`;
+
+/* ---------- Charts ---------- */
+/* Monthly columns: one series, one color, no legend. Each column is focusable and
+   shows its value on hover or focus; a table view follows. */
+function columnChart(st, kinds, title) {
+  const months = monthsIn(st.rg).map(mo => {
+    const t = sumMoves(st.rows, mo, st.now);
+    return { ...mo, value: kinds.reduce((s, k) => s + t[k], 0), current: mo.end >= dayStart(st.now) && st.rg.toDate };
+  });
+  const max = Math.max(...months.map(m => m.value), 1), nice = Math.ceil(max / 500) * 500;
+  const lbl = m => m.month.toLocaleDateString("en-US", { month: "long", year: "numeric" }) + (m.current ? " (so far)" : "");
   return `
   <figure class="dash-chart">
-    <figcaption>${title}</figcaption>
-    <div class="dash-plot" role="list" aria-label="${esc(title)}, by month">
+    <figcaption>${title}, by month</figcaption>
+    <div class="dash-plot" style="--cols:${months.length}" role="list" aria-label="${esc(title)}, by month">
       <span class="dash-gridlabel" aria-hidden="true">${money(nice)}</span>
       ${months.map(m => `
         <div class="dash-col" role="listitem" tabindex="0" aria-label="${lbl(m)}: ${money(m.value)}">
           <span class="dash-bar" style="height:${(m.value / nice) * 100}%"></span>
           <span class="dash-tip" aria-hidden="true">${lbl(m)}<b>${money(m.value)}</b></span>
-          <span class="dash-month" aria-hidden="true">${m.start.toLocaleDateString("en-US", { month: "short" })}</span>
+          <span class="dash-month" aria-hidden="true">${m.month.toLocaleDateString("en-US", { month: "short" })}</span>
         </div>`).join("")}
     </div>
-    <details class="dash-details"><summary>Show as a table</summary>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(title)} table"><table class="xp-table">
-        <thead><tr><th>Month</th><th>Amount</th></tr></thead>
-        <tbody>${months.map(m => `<tr><td>${lbl(m)}</td><td>${money(m.value)}</td></tr>`).join("")}</tbody>
-      </table></div>
-    </details>
+    ${monthTable(st, kinds, title)}
   </figure>`;
 }
+
+/* Running total by day, for the period and (optionally) the comparison, aligned by day number. */
+function runningTotal(rows, rg, now, kinds) {
+  const end = rg.end > now ? now : rg.end;
+  const n = Math.max(1, daysBetween(rg.start, end) + 1), arr = new Array(n).fill(0);
+  rows.forEach(r => moves(r, now).forEach(m => {
+    if (!kinds.includes(m.kind) || !inRange(m.date, rg)) return;
+    const i = daysBetween(rg.start, m.date);
+    if (i >= 0 && i < n) arr[i] += m.amount;
+  }));
+  for (let i = 1; i < n; i++) arr[i] += arr[i - 1];
+  return arr;
+}
+/* Two lines on one money scale: this period solid wine, the comparison dashed gray.
+   Both are named in a legend and at their line ends; hover, touch or arrow keys show values. */
+function lineChart(st, kinds, title) {
+  const cur = runningTotal(st.rows, st.rg, st.now, kinds);
+  const cmp = st.cmp ? runningTotal(st.rows, st.cmp, st.now, kinds) : null;
+  const n = Math.max(cur.length, cmp ? cmp.length : 0);
+  const max = Math.max(1, cur[cur.length - 1], cmp ? cmp[cmp.length - 1] : 0), nice = Math.ceil(max / 500) * 500;
+  const W = 1000, H = 260, x = i => n > 1 ? (i / (n - 1)) * W : 0, y = v => H - (v / nice) * H;
+  const path = a => a.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const curName = rangeLabel(st.rg), cmpName = st.cmp ? rangeLabel(st.cmp) : "";
+  // End labels, nudged apart when the two lines finish close together.
+  let yc = (y(cur[cur.length - 1]) / H) * 100, yp = cmp ? (y(cmp[cmp.length - 1]) / H) * 100 : 0;
+  if (cmp && Math.abs(yc - yp) < 12) { const mid = (yc + yp) / 2, up = yc <= yp ? -6 : 6; yc = mid + up; yp = mid - up; }
+  const data = { start: +st.rg.start, cstart: st.cmp ? +st.cmp.start : 0, cur, cmp, curName, cmpName };
+  return `
+  <figure class="dash-chart dash-line" data-series='${esc(JSON.stringify(data))}'>
+    <figcaption>${title}, running total</figcaption>
+    <ul class="dash-legend">
+      <li><span class="key solid" aria-hidden="true"></span>${curName}: <b>${money(cur[cur.length - 1])}</b></li>
+      ${cmp ? `<li><span class="key dashed" aria-hidden="true"></span>${cmpName}: <b>${money(cmp[cmp.length - 1])}</b></li>` : ""}
+    </ul>
+    <div class="dash-lineplot" tabindex="0" role="img" aria-label="${esc(`${title}, running total. ${curName}: ${money(cur[cur.length - 1])}${cmp ? `. ${cmpName}: ${money(cmp[cmp.length - 1])}` : ""}. Use the left and right arrow keys to read each day.`)}">
+      <span class="dash-gridlabel" aria-hidden="true">${money(nice)}</span>
+      <div class="dash-lineinner">
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        ${cmp ? `<path class="ln cmp" d="${path(cmp)}"/>` : ""}
+        <path class="ln cur" d="${path(cur)}"/>
+      </svg>
+      <span class="dash-endlabel cur" style="top:${yc}%" aria-hidden="true">${money(cur[cur.length - 1])}</span>
+      ${cmp ? `<span class="dash-endlabel cmp" style="top:${yp}%" aria-hidden="true">${money(cmp[cmp.length - 1])}</span>` : ""}
+      <span class="dash-cross" hidden></span>
+      </div>
+      <span class="dash-tip dash-linetip" hidden></span>
+      <span class="dash-axis start" aria-hidden="true">${shortDate(st.rg.start)}</span><span class="dash-axis end" aria-hidden="true">${shortDate(addDays(st.rg.start, n - 1))}</span>
+    </div>
+    <p class="sr-only dash-live" aria-live="polite"></p>
+    ${monthTable(st, kinds, title)}
+  </figure>`;
+}
+
+/* Table view: each month of the period, with the matching comparison month and the change. */
+function monthTable(st, kinds, title) {
+  const curM = monthsIn(st.rg), cmpM = st.cmp ? monthsIn(st.cmp) : [];
+  const val = (mo) => { const t = sumMoves(st.rows, mo, st.now); return kinds.reduce((s, k) => s + t[k], 0); };
+  const ml = m => m.month.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const rows = curM.map((m, i) => {
+    const v = val(m), c = cmpM[i] ? val(cmpM[i]) : null;
+    return `<tr><td>${ml(m)}</td><td class="num">${money(v)}</td>${st.cmp ? `<td>${cmpM[i] ? ml(cmpM[i]) : "—"}</td><td class="num">${c == null ? "—" : money(c)}</td><td class="num">${c == null ? "—" : changeText(v, c).txt}</td>` : ""}</tr>`;
+  }).join("");
+  return `<details class="dash-details"><summary>Show as a table</summary>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(title)} table"><table class="xp-table dash-table">
+      <thead><tr><th scope="col">Month</th><th scope="col" class="num">Amount</th>${st.cmp ? `<th scope="col">Compared month</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Change</th>` : ""}</tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </details>`;
+}
+/* Comparison, or a single-month period, uses the running-total line; otherwise monthly columns. */
+const trendChart = (st, kinds, title) => st.cmp || monthsIn(st.rg).length < 2 ? lineChart(st, kinds, title) : columnChart(st, kinds, title);
+
+/* Hover, touch and arrow keys on the line chart: a crosshair and the values for that day. */
+function lineAt(fig, i) {
+  const d = JSON.parse(fig.dataset.series), n = Math.max(d.cur.length, d.cmp ? d.cmp.length : 0);
+  i = Math.max(0, Math.min(n - 1, i));
+  fig.dataset.idx = i;
+  const plot = fig.querySelector(".dash-lineplot"), cross = plot.querySelector(".dash-cross"), tip = plot.querySelector(".dash-linetip");
+  const pct = n > 1 ? (i / (n - 1)) * 100 : 0;
+  const day = (s, k) => new Date(s + k * DAY).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const cv = i < d.cur.length ? money(d.cur[i]) : "—", pv = d.cmp ? (i < d.cmp.length ? money(d.cmp[i]) : "—") : null;
+  cross.hidden = tip.hidden = false;
+  cross.style.left = pct + "%";
+  tip.style.left = pct + "%";
+  tip.classList.toggle("flip", pct > 60);
+  tip.innerHTML = `Day ${i + 1}<span><i class="key solid"></i>${day(d.start, i)}: <b>${cv}</b></span>${pv != null ? `<span><i class="key dashed"></i>${day(d.cstart, i)}: <b>${pv}</b></span>` : ""}`;
+  fig.querySelector(".dash-live").textContent = `Day ${i + 1}. ${day(d.start, i)}: ${cv}.${pv != null ? ` ${day(d.cstart, i)}: ${pv}.` : ""}`;
+}
+function lineHide(fig) { fig.querySelectorAll(".dash-cross, .dash-linetip").forEach(e => { e.hidden = true; }); }
+function linePointer(e) {
+  const plot = e.target.closest(".dash-lineplot");
+  document.querySelectorAll(".dash-line").forEach(f => { if (!plot || !f.contains(plot)) { if (document.activeElement !== f.querySelector(".dash-lineplot")) lineHide(f); } });
+  if (!plot) return;
+  const fig = plot.closest(".dash-line"), d = JSON.parse(fig.dataset.series), n = Math.max(d.cur.length, d.cmp ? d.cmp.length : 0);
+  const box = plot.getBoundingClientRect();
+  lineAt(fig, Math.round(((e.clientX - box.left) / box.width) * (n - 1)));
+}
+document.addEventListener("pointermove", linePointer);
+document.addEventListener("pointerdown", linePointer); // a tap on a phone shows that day too
+document.addEventListener("keydown", e => {
+  const plot = e.target.closest && e.target.closest(".dash-lineplot");
+  if (!plot) return;
+  const fig = plot.closest(".dash-line"), i = +(fig.dataset.idx || 0), d = JSON.parse(fig.dataset.series);
+  const n = Math.max(d.cur.length, d.cmp ? d.cmp.length : 0), step = e.shiftKey ? 7 : 1;
+  const next = { ArrowRight: i + step, ArrowLeft: i - step, Home: 0, End: n - 1 }[e.key];
+  if (next == null) return;
+  e.preventDefault();
+  lineAt(fig, next);
+});
+document.addEventListener("focusin", e => { const p = e.target.closest && e.target.closest(".dash-lineplot"); if (p) { const f = p.closest(".dash-line"); lineAt(f, +(f.dataset.idx || JSON.parse(f.dataset.series).cur.length - 1)); } });
+document.addEventListener("focusout", e => { const p = e.target.closest && e.target.closest(".dash-lineplot"); if (p) lineHide(p.closest(".dash-line")); });
 
 const dashNote = `<p class="notice-soft dash-note small"><b>Proposed reports, sample figures.</b> These reports are a proposal, and every amount here is fictional demo data. Plan and service fees haven't been set, so they aren't included. Quests you move along in the workroom are added, dated today.</p>`;
 const sectionNav = items => `<nav class="dash-nav" aria-label="Dashboard sections">${items.map(([id, label]) => `<a href="#/dashboard" data-scroll="#${id}">${label}</a>`).join("")}</nav>`;
 
 /* ---------- Business dashboard ---------- */
 function bizDashboard(b, params) {
-  const now = new Date(), period = PERIODS[params.get("period")] ? params.get("period") : "year", rg = periodRange(period, now);
-  const rows = ledger().filter(r => r.quest.businessId === b.id);
-  const t = sumMoves(rows, rg, now);
+  const st = dashState(params, ledger().filter(r => r.quest.businessId === b.id), "business");
+  const { now, rg, cmp } = st;
+  const t = sumMoves(st.rows, rg, now), p = sumMoves(st.rows, cmp, now);
+  const rows = st.allRows; // snapshots ignore the filters
 
   // Funds held today
   const heldRows = rows.map(r => {
-    const st = stageOf(r, now), cap = r.quest.bonus ? r.quest.bonus.cap : 0;
-    if (st === "progress") return { r, st, held: r.quest.base + cap, next: r.fromWorkroom ? "Released when you approve the draft, or automatically 5 days after it's submitted" : `Due about ${shortDate(r.approved)}`, back: 0 };
-    if (st === "approved") return { r, st, held: r.quest.base + cap, next: `Base pay releases ${shortDate(r.paid)}`, back: 0 };
-    if (st === "tracking") { const so = bonusSoFar(r, now); return { r, st, held: cap, next: `Bonus window ends ${shortDate(r.bonusEnds)}; ${money(so)} earned so far`, back: cap - so }; }
+    const s = stageOf(r, now), cap = r.quest.bonus ? r.quest.bonus.cap : 0;
+    if (s === "progress") return { r, s, held: r.quest.base + cap, next: r.fromWorkroom ? "Released when you approve the draft, or automatically 5 days after it's submitted" : `Due about ${shortDate(r.approved)}`, back: 0 };
+    if (s === "approved") return { r, s, held: r.quest.base + cap, next: `Base pay releases ${shortDate(r.paid)}`, back: 0 };
+    if (s === "tracking") { const so = bonusSoFar(r, now); return { r, s, held: cap, next: `Bonus window ends ${shortDate(r.bonusEnds)}; ${money(so)} earned so far`, back: cap - so }; }
     return null;
   }).filter(Boolean).sort((a, z) => a.r.approved - z.r.approved);
-  const heldWork = heldRows.filter(h => h.st !== "tracking").reduce((s, h) => s + h.held, 0);
-  const heldBonus = heldRows.filter(h => h.st === "tracking").reduce((s, h) => s + h.held, 0);
+  const heldWork = heldRows.filter(h => h.s !== "tracking").reduce((s, h) => s + h.held, 0);
+  const heldBonus = heldRows.filter(h => h.s === "tracking").reduce((s, h) => s + h.held, 0);
   const expectedBack = heldRows.reduce((s, h) => s + h.back, 0);
   const stageLabel = { progress: "Work in progress", approved: "Approved", tracking: "Bonus tracking" };
 
-  // Cost per quest: finished engagements, grouped by quest, in the selected period
-  const groups = {};
-  rows.forEach(r => {
-    const st = stageOf(r, now);
-    if (st === "progress" || !inRange(r.approved, rg)) return;
-    const g = groups[r.quest.key] = groups[r.quest.key] || { q: r.quest, rows: [], date: r.approved };
-    g.rows.push(r); if (r.approved > g.date) g.date = r.approved;
-  });
-  const costRows = Object.values(groups).sort((a, z) => z.date - a.date).map(g => {
-    let cash = 0, credit = 0, pieces = 0, kills = 0, revs = 0, tracking = false;
-    g.rows.forEach(r => {
-      moves(r, now).forEach(m => { if (m.kind === "loot") credit += m.amount; else if (m.kind !== "refund") cash += m.amount; });
-      if (r.killed) kills++; else pieces += r.quest.pieces;
-      if (!r.killed && stageOf(r, now) === "approved") cash += r.quest.base; // approved: cost is set even if payout is pending
-      if (stageOf(r, now) === "tracking") tracking = true;
-      revs += r.revisionsUsed;
+  // Cost per quest: finished engagements, grouped by quest, in a range
+  const costFor = range => {
+    const groups = {};
+    st.rows.forEach(r => {
+      if (stageOf(r, now) === "progress" || !inRange(r.approved, range)) return;
+      const g = groups[r.quest.key] = groups[r.quest.key] || { q: r.quest, rows: [], date: r.approved };
+      g.rows.push(r); if (r.approved > g.date) g.date = r.approved;
     });
-    return { g, cash, credit, pieces, kills, revs: revs / g.rows.length, tracking };
-  });
-  const totals = costRows.reduce((s, c) => ({ cash: s.cash + c.cash, pieces: s.pieces + c.pieces }), { cash: 0, pieces: 0 });
+    return Object.values(groups).sort((a, z) => z.date - a.date).map(g => {
+      let cash = 0, credit = 0, pieces = 0, kills = 0, revs = 0, tracking = false;
+      g.rows.forEach(r => {
+        moves(r, now).forEach(m => { if (m.kind === "loot") credit += m.amount; else if (m.kind !== "refund") cash += m.amount; });
+        if (r.killed) kills++; else pieces += r.quest.pieces;
+        if (!r.killed && stageOf(r, now) === "approved") cash += r.quest.base; // approved: the cost is set even if payout is pending
+        if (stageOf(r, now) === "tracking") tracking = true;
+        revs += r.revisionsUsed;
+      });
+      return { g, cash, credit, pieces, kills, revs: revs / g.rows.length, tracking };
+    });
+  };
+  const perPiece = list => { const c = list.reduce((s, x) => s + x.cash, 0), n = list.reduce((s, x) => s + x.pieces, 0); return n ? Math.round(c / n) : null; };
+  const costRows = costFor(rg), cpp = perPiece(costRows), cppPrev = cmp ? perPiece(costFor(cmp)) : null;
 
   return `
   <div class="wrap page dash">
+    ${printHead(st, b.name)}
     <div class="page-head">
       <p class="eyebrow">${esc(b.name)}</p>
       <h1>Dashboard</h1>
@@ -283,46 +523,47 @@ function bizDashboard(b, params) {
     </div>
     ${dashNote}
     ${sectionNav([["dash-spend", "Spend"], ["dash-held", "Funds held"], ["dash-cost", "Cost per quest"]])}
+    ${filterRow(st, "Spend summary and Cost per quest")}
 
     <section class="dash-section" id="dash-spend" tabindex="-1" aria-labelledby="h-spend">
-      <div class="dash-head"><h2 id="h-spend">Spend summary</h2>${periodPicker(period)}</div>
-      <p class="muted small">${rg.label}. Counted when money reaches the creator.</p>
+      <div class="dash-head"><h2 id="h-spend">Spend summary</h2></div>
+      <p class="muted small">${PERIODS[st.period]}, ${rangeLabel(rg)}. Counted when money reaches the creator.</p>
       <div class="stats dash-stats">
-        ${tile("Paid to creators", money(t.cash))}
-        ${tile("Base pay", money(t.base))}
-        ${tile("Performance bonuses", money(t.bonus))}
-        ${tile("Kill fees", money(t.killFee))}
+        ${sumTile("Paid to creators", "cash", t, p, st, null)}
+        ${sumTile("Base pay", "base", t, p, st, null)}
+        ${sumTile("Performance bonuses", "bonus", t, p, st, null)}
+        ${sumTile("Kill fees", "killFee", t, p, st, null)}
       </div>
       <ul class="dash-extra small">
-        <li>Product or store credit given: <b>${money(t.loot)}</b> retail value ${info("productCredit")}</li>
-        <li>Returned to you: <b>${money(t.refund)}</b> (unearned bonuses and the rest of base pay on rejected work)</li>
+        <li>Product or store credit given: <b>${money(t.loot)}</b> retail value${prevNote(p, "loot")} ${info("productCredit")}</li>
+        <li>Returned to you: <b>${money(t.refund)}</b> (unearned bonuses and the rest of base pay on rejected work)${prevNote(p, "refund")}</li>
         <li>Plan fee (${esc(b.plan)}): <span class="ph">price to be set</span></li>
       </ul>
-      ${monthlyChart(rows, now, ["base", "bonus", "killFee"], "Paid to creators, last 12 months")}
+      ${trendChart(st, ["base", "bonus", "killFee"], "Paid to creators")}
     </section>
 
     <section class="dash-section" id="dash-held" tabindex="-1" aria-labelledby="h-held">
       <div class="dash-head"><h2 id="h-held">Funds held and committed ${info("held")}</h2></div>
-      <p class="muted small">As of today, ${shortDate(now)}.</p>
+      <p class="muted small">As of today, ${shortDate(now)}. Not affected by the filters.</p>
       <div class="stats dash-stats">
-        ${tile("Held now", money(heldWork + heldBonus))}
-        ${tile("For work in progress", money(heldWork), "Base pay, plus bonus caps")}
-        ${tile("Bonus caps being tracked", money(heldBonus))}
-        ${tile("Expected back to you", money(expectedBack), "Estimate, if no more results come in")}
+        ${tile("Held now", heldWork + heldBonus)}
+        ${tile("For work in progress", heldWork, `<span class="muted small">Base pay, plus bonus caps</span>`)}
+        ${tile("Bonus caps being tracked", heldBonus)}
+        ${tile("Expected back to you", expectedBack, `<span class="muted small">Estimate, if no more results come in</span>`)}
       </div>
       ${heldRows.length ? `
       <div class="table-wrap" tabindex="0" role="region" aria-label="Funds held, by quest (scrolls sideways)"><table class="xp-table dash-table">
-        <thead><tr><th>Quest</th><th>Creator</th><th>Stage</th><th class="num">Held</th><th>What happens next</th></tr></thead>
-        <tbody>${heldRows.map(h => `<tr><td>${questName(h.r)}</td><td>${creatorLink(h.r)}</td><td>${stageLabel[h.st]}</td><td class="num">${money(h.held)}</td><td>${h.next}</td></tr>`).join("")}</tbody>
+        <thead><tr><th scope="col">Quest</th><th scope="col">Creator</th><th scope="col">Stage</th><th scope="col" class="num">Held</th><th scope="col">What happens next</th></tr></thead>
+        <tbody>${heldRows.map(h => `<tr><td>${questName(h.r)}</td><td>${creatorLink(h.r)}</td><td>${stageLabel[h.s]}</td><td class="num">${money(h.held)}</td><td>${h.next}</td></tr>`).join("")}</tbody>
       </table></div>` : `<p class="muted">Nothing is held right now.</p>`}
     </section>
 
     <section class="dash-section" id="dash-cost" tabindex="-1" aria-labelledby="h-cost">
-      <div class="dash-head"><h2 id="h-cost">Cost per quest ${info("costPerPiece")}</h2>${periodPicker(period)}</div>
-      <p class="muted small">${rg.label}. Quests with at least one creator's work finished.${totals.pieces ? ` Overall: <b>${money(Math.round(totals.cash / totals.pieces))}</b> per usable piece.` : ""}</p>
+      <div class="dash-head"><h2 id="h-cost">Cost per quest ${info("costPerPiece")}</h2></div>
+      <p class="muted small">${PERIODS[st.period]}, ${rangeLabel(rg)}. Quests with at least one creator's work finished.${cpp != null ? ` Overall: <b>${money(cpp)}</b> per usable piece${cmp ? (cppPrev != null ? ` (${money(cppPrev)} in the comparison)` : " (no finished quests in the comparison)") : ""}.` : ""}</p>
       ${costRows.length ? `
       <div class="table-wrap" tabindex="0" role="region" aria-label="Cost per quest (scrolls sideways)"><table class="xp-table dash-table">
-        <thead><tr><th>Quest</th><th>Finished</th><th class="num">Creators</th><th class="num">Usable pieces</th><th class="num">Cash cost</th><th class="num">Product credit</th><th class="num">Per piece</th><th class="num">Revisions used</th><th>Result</th></tr></thead>
+        <thead><tr><th scope="col">Quest</th><th scope="col">Finished</th><th scope="col" class="num">Creators</th><th scope="col" class="num">Usable pieces</th><th scope="col" class="num">Cash cost</th><th scope="col" class="num">Product credit</th><th scope="col" class="num">Per piece</th><th scope="col" class="num">Revisions used</th><th scope="col">Result</th></tr></thead>
         <tbody>${costRows.map(c => `<tr>
           <td>${esc(c.g.q.title)} ${tierBadge(c.g.q.tier)}</td><td>${shortDate(c.g.date)}</td>
           <td class="num">${c.g.rows.length}</td><td class="num">${c.pieces}</td>
@@ -333,34 +574,35 @@ function bizDashboard(b, params) {
       </table></div>
       ${costRows.some(c => c.tracking) ? `<p class="muted small"><sup>*</sup> Bonus results are still being tracked; the cost may rise up to the cap.</p>` : ""}` : `<p class="muted">No finished quests in this period.</p>`}
     </section>
+    ${printFoot}
   </div>`;
 }
 
 /* ---------- Creator dashboard ---------- */
 function creatorDashboard(c, params) {
-  const now = new Date(), period = PERIODS[params.get("period")] ? params.get("period") : "year", rg = periodRange(period, now);
-  const rows = ledger().filter(r => r.creatorId === c.id);
-  const t = sumMoves(rows, rg, now);
+  const st = dashState(params, ledger().filter(r => r.creatorId === c.id), "creator");
+  const { now, rg, cmp } = st;
+  const t = sumMoves(st.rows, rg, now), p = sumMoves(st.rows, cmp, now);
+  const rows = st.allRows; // snapshots and the tax summary ignore the filters
 
   // Payout status
-  const stages = rows.map(r => ({ r, st: stageOf(r, now) }));
-  const held = stages.filter(s => s.st === "progress").reduce((s, x) => s + x.r.quest.base, 0);
-  const approved = stages.filter(s => s.st === "approved");
-  const tracking = stages.filter(s => s.st === "tracking" || (s.st === "approved" && s.r.quest.bonus));
+  const stages = rows.map(r => ({ r, s: stageOf(r, now) }));
+  const held = stages.filter(x => x.s === "progress").reduce((s, x) => s + x.r.quest.base, 0);
+  const approved = stages.filter(x => x.s === "approved");
+  const tracking = stages.filter(x => x.s === "tracking" || (x.s === "approved" && x.r.quest.bonus));
   const soFar = tracking.reduce((s, x) => s + bonusSoFar(x.r, now), 0), capLeft = tracking.reduce((s, x) => s + x.r.quest.bonus.cap, 0);
-  const last30 = { start: addDays(now, -30), end: now };
-  const paid30 = sumMoves(rows, last30, now).cash;
+  const paid30 = sumMoves(rows, { start: addDays(now, -30), end: now }, now).cash;
   const upcoming = [
-    ...stages.filter(s => s.st === "progress").map(s => ({ r: s.r, what: "Base pay, held", amount: s.r.quest.base, when: s.r.fromWorkroom ? "When the business approves (automatic after 5 days without a reply)" : `About ${shortDate(s.r.paid)}` , sort: s.r.paid })),
-    ...approved.map(s => ({ r: s.r, what: "Base pay, approved", amount: s.r.quest.base, when: shortDate(s.r.paid), sort: s.r.paid })),
-    ...tracking.map(s => ({ r: s.r, what: `Bonus, ${money(bonusSoFar(s.r, now))} earned so far`, amount: s.r.quest.bonus.cap, cap: true, when: shortDate(s.r.bonusEnds), sort: s.r.bonusEnds }))
+    ...stages.filter(x => x.s === "progress").map(x => ({ r: x.r, what: "Base pay, held", amount: x.r.quest.base, when: x.r.fromWorkroom ? "When the business approves (automatic after 5 days without a reply)" : `About ${shortDate(x.r.paid)}`, sort: x.r.paid })),
+    ...approved.map(x => ({ r: x.r, what: "Base pay, approved", amount: x.r.quest.base, when: shortDate(x.r.paid), sort: x.r.paid })),
+    ...tracking.map(x => ({ r: x.r, what: `Bonus, ${money(bonusSoFar(x.r, now))} earned so far`, amount: x.r.quest.bonus.cap, cap: true, when: shortDate(x.r.bonusEnds), sort: x.r.bonusEnds }))
   ].sort((a, z) => a.sort - z.sort);
   const recent = [];
   rows.forEach(r => moves(r, now).forEach(m => { if (m.kind !== "refund") recent.push({ r, m }); }));
   recent.sort((a, z) => z.m.date - a.m.date);
   const kindLabel = { base: "Base pay", bonus: "Performance bonus", killFee: "Kill fee", loot: "Product or store credit" };
 
-  // Year-end tax summary
+  // Year-end tax summary (calendar year; ignores the filter row)
   const years = [...new Set(rows.flatMap(r => moves(r, now).map(m => m.date.getFullYear())))].sort((a, z) => z - a);
   const year = years.includes(+params.get("year")) ? +params.get("year") : (years[0] || now.getFullYear());
   const yr = { start: new Date(year, 0, 1), end: new Date(year, 11, 31, 23, 59, 59) };
@@ -372,12 +614,12 @@ function creatorDashboard(c, params) {
   }));
   const taxRows = Object.entries(byBiz).sort((a, z) => (z[1].cash + z[1].credit) - (a[1].cash + a[1].credit));
   const tot = taxRows.reduce((s, [, x]) => ({ cash: s.cash + x.cash, credit: s.credit + x.credit, payments: s.payments + x.payments }), { cash: 0, credit: 0, payments: 0 });
-  const th = TAX_THRESHOLDS[year];
-  const historyStart = new Date(now.getFullYear(), now.getMonth() - HISTORY_MONTHS + 1, 1);
-  const partialYear = year === historyStart.getFullYear() && historyStart.getMonth() > 0;
+  const th = TAX_THRESHOLDS[year], hs = historyStart(now);
+  const partialYear = year === hs.getFullYear() && hs.getMonth() > 0;
 
   return `
   <div class="wrap page dash">
+    ${printHead(st, c.name)}
     <div class="page-head">
       <p class="eyebrow">${esc(c.name)} · ${standing(c).rank.name}</p>
       <h1>Dashboard</h1>
@@ -385,56 +627,57 @@ function creatorDashboard(c, params) {
     </div>
     ${dashNote}
     ${sectionNav([["dash-earn", "Earnings"], ["dash-payouts", "Payouts"], ["dash-tax", "Tax summary"]])}
+    ${filterRow(st, "Earnings summary")}
 
     <section class="dash-section" id="dash-earn" tabindex="-1" aria-labelledby="h-earn">
-      <div class="dash-head"><h2 id="h-earn">Earnings summary</h2>${periodPicker(period)}</div>
-      <p class="muted small">${rg.label}. Counted when the money is paid out to you.</p>
+      <div class="dash-head"><h2 id="h-earn">Earnings summary</h2></div>
+      <p class="muted small">${PERIODS[st.period]}, ${rangeLabel(rg)}. Counted when the money is paid out to you.</p>
       <div class="stats dash-stats">
-        ${tile("Cash earned", money(t.cash))}
-        ${tile("Base pay", money(t.base))}
-        ${tile("Performance bonuses", money(t.bonus))}
-        ${tile("Kill fees", money(t.killFee))}
+        ${sumTile("Cash earned", "cash", t, p, st, true)}
+        ${sumTile("Base pay", "base", t, p, st, true)}
+        ${sumTile("Performance bonuses", "bonus", t, p, st, true)}
+        ${sumTile("Kill fees", "killFee", t, p, st, null)}
       </div>
       <ul class="dash-extra small">
-        <li>Product or store credit received: <b>${money(t.loot)}</b> retail value ${info("productCredit")}</li>
-        <li>Cash plus product credit: <b>${money(t.cash + t.loot)}</b></li>
+        <li>Product or store credit received: <b>${money(t.loot)}</b> retail value${prevNote(p, "loot")} ${info("productCredit")}</li>
+        <li>Cash plus product credit: <b>${money(t.cash + t.loot)}</b>${p ? ` <span class="muted">(${money(p.cash + p.loot)} in the comparison)</span>` : ""}</li>
         <li>GuildPost service fee: <span class="ph">to be set</span> (not deducted here)</li>
       </ul>
-      ${monthlyChart(rows, now, ["base", "bonus", "killFee"], "Cash earned, last 12 months")}
+      ${trendChart(st, ["base", "bonus", "killFee"], "Cash earned")}
     </section>
 
     <section class="dash-section" id="dash-payouts" tabindex="-1" aria-labelledby="h-pay">
       <div class="dash-head"><h2 id="h-pay">Payout status ${info("payoutStages")}</h2></div>
-      <p class="muted small">As of today, ${shortDate(now)}.</p>
+      <p class="muted small">As of today, ${shortDate(now)}. Not affected by the filters.</p>
       <div class="stats dash-stats">
-        ${tile("Held for work in progress", money(held))}
-        ${tile("Approved, payout coming", money(approved.reduce((s, x) => s + x.r.quest.base, 0)))}
-        ${tile("Bonuses being tracked", money(soFar), capLeft ? `Earned so far, of up to ${money(capLeft)}` : "")}
-        ${tile("Paid in the last 30 days", money(paid30))}
+        ${tile("Held for work in progress", held)}
+        ${tile("Approved, payout coming", approved.reduce((s, x) => s + x.r.quest.base, 0))}
+        ${tile("Bonuses being tracked", soFar, capLeft ? `<span class="muted small">Earned so far, of up to ${money(capLeft)}</span>` : "")}
+        ${tile("Paid in the last 30 days", paid30)}
       </div>
       <h3>Coming up</h3>
       ${upcoming.length ? `
       <div class="table-wrap" tabindex="0" role="region" aria-label="Upcoming payouts (scrolls sideways)"><table class="xp-table dash-table">
-        <thead><tr><th>Quest</th><th>Business</th><th>Payment</th><th class="num">Amount</th><th>Expected</th></tr></thead>
+        <thead><tr><th scope="col">Quest</th><th scope="col">Business</th><th scope="col">Payment</th><th scope="col" class="num">Amount</th><th scope="col">Expected</th></tr></thead>
         <tbody>${upcoming.map(u => `<tr><td>${questName(u.r)}</td><td>${bizLink(u.r.quest.businessId)}</td><td>${u.what}</td><td class="num">${u.cap ? "Up to " : ""}${money(u.amount)}</td><td>${u.when}</td></tr>`).join("")}</tbody>
       </table></div>` : `<p class="muted">Nothing pending right now.</p>`}
       <h3>Recent payments</h3>
       ${recent.length ? `
       <div class="table-wrap" tabindex="0" role="region" aria-label="Recent payments (scrolls sideways)"><table class="xp-table dash-table">
-        <thead><tr><th>Date</th><th>Quest</th><th>Business</th><th>Type</th><th class="num">Amount</th></tr></thead>
+        <thead><tr><th scope="col">Date</th><th scope="col">Quest</th><th scope="col">Business</th><th scope="col">Type</th><th scope="col" class="num">Amount</th></tr></thead>
         <tbody>${recent.slice(0, 8).map(x => `<tr><td>${shortDate(x.m.date)}</td><td>${questName(x.r)}</td><td>${bizLink(x.r.quest.businessId)}</td><td>${kindLabel[x.m.kind]}</td><td class="num">${money(x.m.amount)}${x.m.kind === "loot" ? " value" : ""}</td></tr>`).join("")}</tbody>
       </table></div>` : `<p class="muted">No payments yet.</p>`}
     </section>
 
     <section class="dash-section" id="dash-tax" tabindex="-1" aria-labelledby="h-tax">
       <div class="dash-head"><h2 id="h-tax">Year-end tax summary ${info("taxForms")}</h2>
-        ${years.length > 1 ? `<label class="dash-period"><span>Tax year</span><select data-dash-param="year">${years.map(y => `<option ${y === year ? "selected" : ""}>${y}</option>`).join("")}</select></label>` : ""}</div>
-      <p class="muted small">${year}${year === now.getFullYear() ? " so far" : ""}, by the date each payment reached you.${partialYear ? ` The sample history starts in ${historyStart.toLocaleDateString("en-US", { month: "long", year: "numeric" })}, so this year is incomplete.` : ""}</p>
+        ${years.length > 1 ? `<label class="dash-field"><span>Tax year</span><select data-dash-param="year">${years.map(y => `<option ${y === year ? "selected" : ""}>${y}</option>`).join("")}</select></label>` : ""}</div>
+      <p class="muted small">${year}${year === now.getFullYear() ? " so far" : ""}, by the date each payment reached you. Uses the tax year, not the filters.${partialYear ? ` The sample history starts in ${hs.toLocaleDateString("en-US", { month: "long", year: "numeric" })}, so this year is incomplete.` : ""}</p>
       ${taxRows.length ? `
       <div class="table-wrap" tabindex="0" role="region" aria-label="Tax summary by business (scrolls sideways)"><table class="xp-table dash-table">
-        <thead><tr><th>Business</th><th class="num">Cash payments</th><th class="num">Cash total</th><th class="num">Product credit</th><th class="num">Total income</th></tr></thead>
+        <thead><tr><th scope="col">Business</th><th scope="col" class="num">Cash payments</th><th scope="col" class="num">Cash total</th><th scope="col" class="num">Product credit</th><th scope="col" class="num">Total income</th></tr></thead>
         <tbody>${taxRows.map(([id, x]) => `<tr><td>${bizLink(id)}</td><td class="num">${x.payments}</td><td class="num">${money(x.cash)}</td><td class="num">${x.credit ? money(x.credit) : "—"}</td><td class="num">${money(x.cash + x.credit)}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><th>Total</th><th class="num">${tot.payments}</th><th class="num">${money(tot.cash)}</th><th class="num">${money(tot.credit)}</th><th class="num">${money(tot.cash + tot.credit)}</th></tr></tfoot>
+        <tfoot><tr><th scope="row">Total</th><th class="num">${tot.payments}</th><th class="num">${money(tot.cash)}</th><th class="num">${money(tot.credit)}</th><th class="num">${money(tot.cash + tot.credit)}</th></tr></tfoot>
       </table></div>
       <button type="button" class="btn" data-tax-csv="${year}">Download for your tax preparer (CSV)</button>` : `<p class="muted">No income recorded for ${year}.</p>`}
       <div class="card dash-taxnote small">
@@ -444,21 +687,98 @@ function creatorDashboard(c, params) {
         <p class="muted">This summary isn't tax advice. Your tax preparer can tell you what to report and whether to make quarterly estimated payments.</p>
       </div>
     </section>
+    ${printFoot}
   </div>`;
+}
+
+/* ---------- Exports ---------- */
+const csvLine = l => l.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",");
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const KIND_CSV = { base: "Base pay", bonus: "Performance bonus", killFee: "Kill fee", loot: "Product or store credit (retail value)", refund: "Returned to business" };
+
+/* The data behind the current view: a short summary of both periods, then one row per payment. */
+function dashCsv(st) {
+  const isBizSide = st.side === "business", who = isBizSide ? findBiz(viewAs.id).name : creator(viewAs.id).name;
+  const t = sumMoves(st.rows, st.rg, st.now), p = sumMoves(st.rows, st.cmp, st.now);
+  const kinds = isBizSide ? ["cash", "base", "bonus", "killFee", "loot", "refund"] : ["cash", "base", "bonus", "killFee", "loot"];
+  const names = { cash: isBizSide ? "Paid to creators" : "Cash earned", ...KIND_CSV };
+  const L = [];
+  L.push(["GuildPost demo dashboard data: sample data, fictional, not a real record"]);
+  L.push(["Account", who], ["Period", `${PERIODS[st.period]} (${rangeLabel(st.rg)})`]);
+  if (st.cmp) L.push(["Compared with", `${COMPARES[st.compare]} (${rangeLabel(st.cmp)})`]);
+  if (st.by) L.push(["Filter", byLabel(st.allRows, st.side, st.by)]);
+  L.push([], ["Summary", "This period (USD)", ...(p ? ["Comparison (USD)", "Change (USD)"] : [])]);
+  kinds.forEach(k => L.push([names[k], t[k].toFixed(2), ...(p ? [p[k].toFixed(2), (t[k] - p[k]).toFixed(2)] : [])]));
+  L.push([], ["Date", isBizSide ? "Creator" : "Business", "Quest", "Tier", "Type", "Amount (USD)", "In"]);
+  const items = [];
+  const add = (range, tag) => st.rows.forEach(r => moves(r, st.now).forEach(m => {
+    if (!inRange(m.date, range) || (!isBizSide && m.kind === "refund")) return;
+    items.push([m.date, isBizSide ? (r.creatorId ? creator(r.creatorId).name : "Another creator") : findBiz(r.quest.businessId).name, r.quest.title, r.quest.tier, KIND_CSV[m.kind], m.amount.toFixed(2), tag]);
+  }));
+  add(st.rg, "This period");
+  if (st.cmp) add(st.cmp, "Comparison");
+  items.sort((a, z) => a[0] - z[0]).forEach(x => { x[0] = x[0].toISOString().slice(0, 10); L.push(x); });
+  return L.map(csvLine).join("\r\n");
 }
 
 function taxCsv(c, year) {
   const now = new Date(), yr = { start: new Date(year, 0, 1), end: new Date(year, 11, 31, 23, 59, 59) };
-  const kindLabel = { base: "Base pay", bonus: "Performance bonus", killFee: "Kill fee", loot: "Product or store credit (retail value)" };
   const lines = [["Date", "Business", "Quest", "Type", "Amount (USD)"]];
-  const rows = ledger().filter(r => r.creatorId === c.id);
   const items = [];
-  rows.forEach(r => moves(r, now).forEach(m => { if (m.kind !== "refund" && inRange(m.date, yr)) items.push({ r, m }); }));
+  ledger().filter(r => r.creatorId === c.id).forEach(r => moves(r, now).forEach(m => { if (m.kind !== "refund" && inRange(m.date, yr)) items.push({ r, m }); }));
   items.sort((a, z) => a.m.date - z.m.date).forEach(({ r, m }) =>
-    lines.push([m.date.toISOString().slice(0, 10), findBiz(r.quest.businessId).name, r.quest.title, kindLabel[m.kind], m.amount.toFixed(2)]));
+    lines.push([m.date.toISOString().slice(0, 10), findBiz(r.quest.businessId).name, r.quest.title, KIND_CSV[m.kind], m.amount.toFixed(2)]));
   lines.push([], ["GuildPost demo: sample data, not a real tax record."]);
-  return lines.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  return lines.map(csvLine).join("\r\n");
 }
+
+function currentState() {
+  const p = new URLSearchParams(location.hash.split("?")[1] || "");
+  return isBiz() ? dashState(p, ledger().filter(r => r.quest.businessId === viewAs.id), "business")
+    : dashState(p, ledger().filter(r => r.creatorId === viewAs.id), "creator");
+}
+
+/* Print: open every table view so the PDF holds the numbers, then put them back. */
+let openedForPrint = [];
+window.addEventListener("beforeprint", () => {
+  const closed = [...document.querySelectorAll(".dash-details:not([open])")];
+  closed.forEach(d => { d.open = true; });
+  openedForPrint.push(...closed); // keeps the list if the browser fires this twice
+});
+window.addEventListener("afterprint", () => { openedForPrint.forEach(d => { d.open = false; }); openedForPrint = []; });
+
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-dash-print]")) { window.print(); return; }
+  if (e.target.closest("[data-dash-csv]") && !isGuest()) {
+    const st = currentState();
+    download(`guildpost-demo-${st.side}-${st.period}${st.cmp ? "-vs-" + st.compare : ""}-${st.now.toISOString().slice(0, 10)}.csv`, dashCsv(st));
+    toast("Downloaded the report data");
+    return;
+  }
+  const b = e.target.closest("[data-tax-csv]");
+  if (b && viewAs.type === "creator") {
+    const year = +b.dataset.taxCsv;
+    download(`guildpost-demo-income-${year}.csv`, taxCsv(creator(viewAs.id), year));
+    toast("Downloaded your income summary");
+  }
+});
+
+/* Filter and year pickers rewrite the address, so a view can be bookmarked or shared. */
+document.addEventListener("change", e => {
+  const sel = e.target.closest("[data-dash-param]");
+  if (!sel) return;
+  const p = new URLSearchParams(location.hash.split("?")[1] || "");
+  if (sel.value) p.set(sel.dataset.dashParam, sel.value); else p.delete(sel.dataset.dashParam);
+  const name = sel.dataset.dashParam, q = p.toString();
+  history.replaceState(null, "", "#/dashboard" + (q ? "?" + q : ""));
+  render(true);
+  document.querySelector(`[data-dash-param="${name}"]`)?.focus();
+});
 
 function pageDashboard(params) {
   if (isGuest()) return `<div class="wrap page narrow"><div class="card center"><h1>Dashboard</h1><p>Sign in to see your spend or earnings, payouts and reports.</p><a class="btn primary" href="#/signin?next=%23%2Fdashboard">Sign in</a></div></div>`;
@@ -466,30 +786,6 @@ function pageDashboard(params) {
   const c = creator(viewAs.id);
   return c ? creatorDashboard(c, params) : notFound();
 }
-
-/* Period and year pickers rewrite the address, so a view can be bookmarked. */
-document.addEventListener("change", e => {
-  const sel = e.target.closest("[data-dash-param]");
-  if (!sel) return;
-  const [, query] = location.hash.split("?");
-  const p = new URLSearchParams(query || "");
-  p.set(sel.dataset.dashParam, sel.value);
-  const id = sel.closest(".dash-section")?.id;
-  history.replaceState(null, "", "#/dashboard?" + p.toString());
-  render(true);
-  if (id) document.getElementById(id)?.querySelector("[data-dash-param]")?.focus();
-});
-
-document.addEventListener("click", e => {
-  const b = e.target.closest("[data-tax-csv]");
-  if (!b || viewAs.type !== "creator") return;
-  const c = creator(viewAs.id), year = +b.dataset.taxCsv;
-  const url = URL.createObjectURL(new Blob([taxCsv(c, year)], { type: "text/csv" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: `guildpost-demo-income-${year}.csv` });
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast("Downloaded your income summary");
-});
 
 {
   const prevRoutes = window.ROUTES;
