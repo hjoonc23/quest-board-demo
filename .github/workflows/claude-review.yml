@@ -1,0 +1,80 @@
+# On-demand Claude review. Runs ONLY when you ask, so it uses your Claude plan's
+# limits only then. Two ways to ask, on any pull request:
+#   1. Add the label "claude-review": Claude runs the code-review skill and leaves
+#      comments on the changed lines. Remove and re-add the label to run it again.
+#   2. Comment "@claude" plus a request, e.g. "@claude /security-review" or
+#      "@claude check this page for accessibility problems on phones".
+# Only the repository owner can trigger it (this repo is public, so strangers'
+# comments must not spend your plan). Needs the CLAUDE_CODE_OAUTH_TOKEN secret,
+# made with `claude setup-token`. Without it, this workflow skips.
+name: Claude review (on demand)
+
+on:
+  pull_request:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: claude-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  label-review:
+    if: github.event_name == 'pull_request' && github.event.label.name == 'claude-review' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - name: Skip if the Claude token isn't set up
+        id: token
+        env:
+          T: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: if [ -n "$T" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Add the CLAUDE_CODE_OAUTH_TOKEN secret to turn on Claude reviews."; fi
+      - uses: actions/checkout@v5
+        if: steps.token.outputs.ok == 'true'
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        if: steps.token.outputs.ok == 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: https://github.com/anthropics/claude-plugins-official.git
+          plugins: code-review@claude-plugins-official
+          prompt: /code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
+          # Sonnet and a turn cap keep each review small on your plan's limits.
+          claude_args: --model sonnet --max-turns 30 --allowedTools "mcp__github_inline_comment__create_inline_comment"
+
+  mention:
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      contains(github.event.comment.body, '@claude') &&
+      github.event.comment.author_association == 'OWNER'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - name: Skip if the Claude token isn't set up
+        id: token
+        env:
+          T: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: if [ -n "$T" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Add the CLAUDE_CODE_OAUTH_TOKEN secret to turn on Claude reviews."; fi
+      - uses: actions/checkout@v5
+        if: steps.token.outputs.ok == 'true'
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        if: steps.token.outputs.ok == 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: --model sonnet --max-turns 30
