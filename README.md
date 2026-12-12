@@ -1,10 +1,15 @@
-# GuildPost — clickable demo v0.07
+# GuildPost — clickable demo v0.07.1
 
 A clickable prototype of a quest board where businesses post paid content quests and verified creators ("adventurers") take them on. **Everything is fictional**: no real accounts, money or uploads.
 
 Live: https://justinchun.me/quest-board-demo/ · Previous version: [v0.01](v0.01/)
 
 The name GuildPost is likely but still needs a trademark check.
+
+## What's new in v0.07.1
+- **Saltmeadow Olive Mill is on the Pro plan.** Its live quest pays a performance bonus, which is a Pro feature, so the plan now matches. Because the sample history follows each business's plan, all the fictional report figures shift a little.
+- **Cookie & Storage Notice** now lists every item the demo saves, including favorites, templates, display settings and the data version.
+- **Tier badges** read "Tier D" (and so on) to screen readers. The old label sat on an element screen readers ignore.
 
 ## What's new in v0.07
 - **Dashboard and Reports are now two pages (proposal).** **Dashboard** (menu > Home when signed in; the GuildPost logo still opens the homepage) is a short summary: one card per report with the headline number, the change from the same days last year, two supporting figures and a "Full report" link. **Customize** lets each person pick which cards to show and in what order, with the same arrows and "+ Add" menu as Settings > Display. The choice is saved only with "Allow all" storage. **Reports** (menu > Reports) holds the full reports as tabs, each opening from its dashboard card. Everything described below now lives on the Reports page.

@@ -16,7 +16,7 @@ money, uploads or servers. The real app (later) will be a separate build.
 
 - Live: https://justinchun.me/quest-board-demo/ (GitHub Pages from `main`, repo root)
 - Previous version kept at `v0.01/`. Current version is in `README.md` and the `?v=` tags
-  (v0.07 on branch `claude/guildpost-handoff-oyyiag` as of 2026-12-12; main is v0.06.5). Work goes in through PRs; check `git log` for the latest.
+  (main is v0.07.1 as of 2026-12-12). Work goes in through PRs; check `git log` for the latest.
 - The decision log (`UGC-Quest-App-Brief.md`) is not in this repo. If a decision needs
   checking, ask Joon to attach it rather than guessing.
 
@@ -107,7 +107,7 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   (product credit as its own line), payout status, year-end tax summary, optional
   quarterly set-aside reminder (creator picks the %), earnings by tier/business, kill fees
   and revisions. Suggested first build: reports 1–3 for each, all labeled fictional.
-  That first build exists as v0.07 (`reports.js`, branch `claude/guildpost-handoff-oyyiag`),
+  That first build is on main since v0.07 (`reports.js`, merged 2026-12-12),
   still a proposal: waits on Joon's feedback on the list and the dashboards. Joon approved
   building (2026-12-12): a filter row (8 period presets, compare with none /
   previous period / same period last year, one filter-by), change lines on tiles, a

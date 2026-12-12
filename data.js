@@ -109,7 +109,7 @@ const BUSINESSES = [
   { id: "b4", name: "Thistledown Inn", category: "stays", city: "Calistoga", plan: "Pro",
     verified: ["Business registration", "Owner ID"], rating: 4.7, questsPosted: 9,
     about: "Nine-room inn near the hot springs, with garden breakfasts." },
-  { id: "b5", name: "Saltmeadow Olive Mill", category: "shops", city: "Suisun Valley", plan: "Plus",
+  { id: "b5", name: "Saltmeadow Olive Mill", category: "shops", city: "Suisun Valley", plan: "Pro",
     verified: ["Business registration", "Owner ID"], rating: 4.5, questsPosted: 4,
     about: "Small-batch olive oil and a tasting bar on a working farm." },
   { id: "b6", name: "Fernhook Trail Co.", category: "experiences", city: "Glen Ellen", plan: "Plus",
