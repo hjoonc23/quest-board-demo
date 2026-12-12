@@ -1,5 +1,6 @@
 /* ============================================================
-   GuildPost demo v0.07 — dashboards and financial reports
+   GuildPost demo v0.07 — dashboards and financial reports (PROPOSAL)
+   Joon hasn't approved the report list or the dashboard layout yet.
    One page, #/dashboard, that shows a Merchant or an Adventurer the
    reports that fit their side:
      Business: spend summary, funds held and committed, cost per quest
@@ -187,8 +188,7 @@ function sumMoves(rows, rg, now) {
 }
 
 /* ---------- Small view helpers ---------- */
-const nameOf = r => r.creatorId ? creator(r.creatorId).name : "Another adventurer";
-const creatorLink = r => r.creatorId ? `<a href="#/creator/${r.creatorId}">${esc(creator(r.creatorId).name)}</a>` : `<span class="muted">Another adventurer</span>`;
+const creatorLink = r => r.creatorId ? `<a href="#/creator/${r.creatorId}">${esc(creator(r.creatorId).name)}</a>` : `<span class="muted">Another creator</span>`;
 const bizLink = id => `<a href="#/business/${id}">${esc(findBiz(id).name)}</a>`;
 const questName = r => `${esc(r.quest.title)} ${tierBadge(r.quest.tier)}${r.fromWorkroom ? ` <span class="pill">From your workroom</span>` : ""}`;
 const tile = (label, value, note = "") => `<div class="stat dash-stat"><small>${label}</small><b>${value}</b>${note ? `<span class="muted small">${note}</span>` : ""}</div>`;
@@ -231,7 +231,7 @@ function monthlyChart(rows, now, kinds, title) {
   </figure>`;
 }
 
-const dashNote = `<p class="notice-soft dash-note small"><b>Sample figures.</b> Every amount here is fictional demo data. Plan and service fees haven't been set, so they aren't included. Quests you move along in the workroom are added, dated today.</p>`;
+const dashNote = `<p class="notice-soft dash-note small"><b>Proposed reports, sample figures.</b> These reports are a proposal, and every amount here is fictional demo data. Plan and service fees haven't been set, so they aren't included. Quests you move along in the workroom are added, dated today.</p>`;
 const sectionNav = items => `<nav class="dash-nav" aria-label="Dashboard sections">${items.map(([id, label]) => `<a href="#/dashboard" data-scroll="#${id}">${label}</a>`).join("")}</nav>`;
 
 /* ---------- Business dashboard ---------- */
@@ -243,7 +243,7 @@ function bizDashboard(b, params) {
   // Funds held today
   const heldRows = rows.map(r => {
     const st = stageOf(r, now), cap = r.quest.bonus ? r.quest.bonus.cap : 0;
-    if (st === "progress") return { r, st, held: r.quest.base + cap, next: r.fromWorkroom ? "Released when you approve the work" : `Due about ${shortDate(r.approved)}`, back: 0 };
+    if (st === "progress") return { r, st, held: r.quest.base + cap, next: r.fromWorkroom ? "Released when you approve the draft, or automatically 5 days after it's submitted" : `Due about ${shortDate(r.approved)}`, back: 0 };
     if (st === "approved") return { r, st, held: r.quest.base + cap, next: `Base pay releases ${shortDate(r.paid)}`, back: 0 };
     if (st === "tracking") { const so = bonusSoFar(r, now); return { r, st, held: cap, next: `Bonus window ends ${shortDate(r.bonusEnds)}; ${money(so)} earned so far`, back: cap - so }; }
     return null;
@@ -351,7 +351,7 @@ function creatorDashboard(c, params) {
   const last30 = { start: addDays(now, -30), end: now };
   const paid30 = sumMoves(rows, last30, now).cash;
   const upcoming = [
-    ...stages.filter(s => s.st === "progress").map(s => ({ r: s.r, what: "Base pay, held", amount: s.r.quest.base, when: s.r.fromWorkroom ? "When the business approves" : `About ${shortDate(s.r.paid)}` , sort: s.r.paid })),
+    ...stages.filter(s => s.st === "progress").map(s => ({ r: s.r, what: "Base pay, held", amount: s.r.quest.base, when: s.r.fromWorkroom ? "When the business approves (automatic after 5 days without a reply)" : `About ${shortDate(s.r.paid)}` , sort: s.r.paid })),
     ...approved.map(s => ({ r: s.r, what: "Base pay, approved", amount: s.r.quest.base, when: shortDate(s.r.paid), sort: s.r.paid })),
     ...tracking.map(s => ({ r: s.r, what: `Bonus, ${money(bonusSoFar(s.r, now))} earned so far`, amount: s.r.quest.bonus.cap, cap: true, when: shortDate(s.r.bonusEnds), sort: s.r.bonusEnds }))
   ].sort((a, z) => a.sort - z.sort);

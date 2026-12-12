@@ -16,7 +16,7 @@ money, uploads or servers. The real app (later) will be a separate build.
 
 - Live: https://justinchun.me/quest-board-demo/ (GitHub Pages from `main`, repo root)
 - Previous version kept at `v0.01/`. Current version is in `README.md` and the `?v=` tags
-  (v0.06.5 as of 2026-12-12). Work goes in through PRs; check `git log` for the latest.
+  (v0.07 on branch `claude/guildpost-handoff-oyyiag` as of 2026-12-12; main is v0.06.5). Work goes in through PRs; check `git log` for the latest.
 - The decision log (`UGC-Quest-App-Brief.md`) is not in this repo. If a decision needs
   checking, ask Joon to attach it rather than guessing.
 
@@ -49,6 +49,7 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
 | `legal.js` | Draft legal pages and page directory |
 | `display.js` | Theme and per-corner floating button layout |
 | `campaigns.js` / `favorites.js` | Quest templates / favorites |
+| `reports.js` | Dashboard and financial reports (`#/dashboard`, v0.07, proposal) |
 | `vendor/qrcode.js`, `fonts/` | Third-party (MIT / OFL); don't edit |
 
 ## Releasing
@@ -99,7 +100,8 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
   (product credit as its own line), payout status, year-end tax summary, optional
   quarterly set-aside reminder (creator picks the %), earnings by tier/business, kill fees
   and revisions. Suggested first build: reports 1–3 for each, all labeled fictional.
-  Waits on Joon's feedback on the list. Money in the demo (`data.js`): base pay held until
+  That first build exists as v0.07 (`reports.js`, branch `claude/guildpost-handoff-oyyiag`),
+  still a proposal: waits on Joon's feedback on the list and the dashboards. Money in the demo (`data.js`): base pay held until
   approval, per-result bonus up to a funded cap (unearned refunded), product credit
   ("Loot") at retail value as taxable income, 30% kill fee; plan/service fees not set.
   Who issues which tax form is an open question for an accountant or attorney.

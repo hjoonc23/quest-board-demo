@@ -1027,7 +1027,7 @@ fieldset.check-me { border-radius: .75rem; }
 .dash-col:first-child .dash-tip, .dash-col:nth-child(2) .dash-tip, .dash-col:nth-child(3) .dash-tip { left: 0; transform: none; }
 .dash-col:nth-last-child(-n+3) .dash-tip { left: auto; right: 0; transform: none; }
 .dash-details { margin-top: 2rem; font-size: .88rem; }
-.dash-details summary { cursor: pointer; color: var(--wine); font-weight: 600; }
+.dash-details summary { cursor: pointer; color: var(--wine); font-weight: 600; padding: .4rem 0; min-height: 1.75rem; }
 @media (max-width: 520px) {
   .dash-section { padding: 1rem; }
   .dash-stat b { font-size: 1.25rem; }

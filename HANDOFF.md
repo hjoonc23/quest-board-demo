@@ -1,10 +1,10 @@
 # Handoff: v0.07 dashboards with financial reports for businesses and creators
 Date: 2026-12-12
-Branch: claude/guildpost-handoff-oyyiag @ 27ab72b (plus this file)
-Status: Blocked (waiting on PR #7, which adds CLAUDE.md, then on Joon's review and go-ahead to publish v0.07)
+Branch: claude/guildpost-handoff-oyyiag (main merged in after PR #7 and #8)
+Status: In Progress (built, checked against CLAUDE.md, QA passing; waiting on Joon's feedback and OK to open a PR)
 
 ## Start here
-CLAUDE.md is on branch `add-claude-md` (Joon is merging it via PR #7). Once it's on main, run `git fetch origin && git merge origin/main` on this branch, read CLAUDE.md, check v0.07 against its rules, and update this file. Then ask Joon the first open question below (push v0.07 to main?). To look at the work locally: run `python3 -m http.server 8124` in the repo root, open http://localhost:8124/#/dashboard, then use the menu's "Demo: view as" to switch between a business (e.g. Brambleguard Cellars) and a creator (e.g. Mara Ellison).
+Ask Joon for his feedback on the v0.07 dashboards (see Open questions). To look at them: `python3 -m http.server 8765` in the repo root, open http://localhost:8765/#/dashboard, and switch accounts with the menu's "Demo: view as" (Brambleguard Cellars = business b1, Mara Ellison = creator c1).
 
 ## Goal
 A Dashboard page that shows each account type the financial reports that fit it, using fictional demo data, live on the demo once Joon approves. First set (proposed by Claude and taken as approved when Joon said "let's get back to coding"):
@@ -20,11 +20,12 @@ A Dashboard page that shows each account type the financial reports that fit it,
 - Chart: one color (`--wine`), hover and keyboard-focus tooltip, a "Show as a table" view, and a forced-colors fallback.
 - Menu: "Dashboard" link for signed-in users (index.html). Page directory: "Dashboard and reports" added (legal.js).
 - Version 0.07: asset `?v=` links, `<title>`, demo banner, footer, `document.title` in app.js, and a README "What's new in v0.07" entry with reports.js added to the file list.
+- After PR #7 and #8: merged main into this branch (no conflicts), read CLAUDE.md, and fixed what it flagged: business screens say "Another creator" (not "adventurer"); the page note, README entry and reports.js header label the dashboards a proposal; workroom rows mention auto-approval after 5 days; "Show as a table" made a 24px+ tap target; CLAUDE.md repo map and version line updated; `dashboard` added to the QA page list in `.github/qa/check.js` for guest, business and creator.
 - Committed and pushed to this branch only. Main is still at 222f673 (v0.06.5), so the live demo doesn't have the dashboards.
 
 ## Not done (in order)
 1. Joon's review of the dashboards; make any changes he asks for.
-2. With his OK, fast-forward main to this branch and push (main must not get HANDOFF.md; remove or exclude it first, see "Do not touch").
+2. With his OK, open a PR from this branch (CLAUDE.md: work goes in through PRs; merging needs his explicit OK). HANDOFF.md must not reach main: remove it in the PR or exclude it. Before asking him to merge, CLAUDE.md asks for the code-review and simplify skills on the diff and screenshots in the PR description. Use the on-demand Claude review (label `claude-review`) once, when the PR is finished.
 3. Next reports from the proposal, not started: bonus results, content library with usage-rights expiry, statements and CSV exports for businesses; quarterly tax set-aside reminder, earnings by tier and business, kill fees and revisions for creators.
 4. Later list (from earlier handoffs, not started): waitlist (do a trademark search and write a short waitlist privacy notice first), payments flow, notifications center, reporting abuse and disputes, help and contact page, onboarding tour, contact sharing after acceptance, link previews, styled "Page not found" page, admin and moderation console.
 
@@ -52,7 +53,10 @@ A Dashboard page that shows each account type the financial reports that fit it,
 - `data.js`, `favorites.js`, `campaigns.js`, `display.js`, `settings.js`, `accounts.js`: read-only
 
 ## Checked
-All rerun on 2026-12-12 against commit 27ab72b, served locally with Playwright's Chromium:
+- Repo QA (`.github/qa/check.js`, with `dashboard` added), run locally against a main baseline: "no new problems" (100 page views; 0 new, 8 already on main). Two of the 8 also show on dashboard pages but come from shared code: `.logo` accessible name (site header) and `aria-label` on the tier badge (`tierBadge` in app.js).
+- 390px phone, light and dark, b1 and c1: no horizontal overflow; no tap target under 24px after the summary fix.
+
+Rerun on 2026-12-12 against commit 27ab72b (before the CLAUDE.md fixes), served locally with Playwright's Chromium:
 - `node --check` on every .js file: no syntax errors.
 - Desktop (1280×900) and phone (iPhone 13) for Brambleguard Cellars and Mara Ellison: no page or console errors.
 - Both sides agree: Brambleguard's cash paid to Mara and Mara's cash from Brambleguard are both $2,075.
@@ -66,21 +70,22 @@ All rerun on 2026-12-12 against commit 27ab72b, served locally with Playwright's
 - Dark mode and phone screenshots reviewed by eye: layout fine.
 
 ## Not checked
-- v0.07 against CLAUDE.md: not read yet, because CLAUDE.md wasn't on main or this branch when this was written.
 - The live site: this session's network can't reach justinchun.me, and v0.07 isn't on main anyway.
 - Real iOS Safari, a real screen reader, and Windows high-contrast mode (forced colors).
 - Dashboards for the other accounts (b2–b7, c2–c6) were only checked through the shared data, not by screenshot.
 - Behaviour with storage set to "Necessary only" or "None" (workroom quests then don't persist; the sample history should still show).
 - Early January: the current year will be nearly empty, and the tax summary will default to it while the previous year holds most of the data.
-- The Playwright test scripts lived in the session scratchpad and are not in the repo; recreate them if needed.
+- The ad-hoc Playwright scripts lived in the session scratchpad and are not in the repo; the repo QA check covers the page-level checks.
+- The QA checker's packages were installed outside the repo, and the browser was the preinstalled Chromium, not the pinned Playwright 1.66.0 the workflow uses, so GitHub's run could differ slightly.
 
 ## Open questions for Joon
 - Push v0.07 to main so the dashboards go live?
 - Is "v0.07" the version name you want?
 - Are the demo assumptions (60-day bonus window, 3-day payout delay) acceptable, or do you have numbers in the brief?
 - Saltmeadow Olive Mill is on the Plus plan, but its live quest pays a performance bonus, which the Plans page lists as a Pro feature. Which is right? (The sample history follows the Plans page.)
-- After PR #7 merges: does CLAUDE.md already cover the "sidebar:" convention and the push-to-branch vs. main workflow? If not, should they be added? (The repo is public.)
-- Is the `automatic-pr-checks` branch (adds `.github/workflows/claude-review.yml`) part of PR #7, or separate and still pending?
+- CLAUDE.md says Adventurers land on their dashboard after sign-in. v0.07 doesn't do that yet (Dashboard is a menu link). Make it the landing page in this PR, or a separate one?
+- Should businesses also land on their dashboard? CLAUDE.md only decides it for Adventurers.
+- The tier badge's `aria-label` on a `<span>` is flagged site-wide; fix it in its own small PR?
 
 ## Do not touch
 - `main`: don't push without Joon's explicit OK, and never commit HANDOFF.md to it.
