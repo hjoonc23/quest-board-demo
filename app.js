@@ -91,7 +91,7 @@ function qualifyMix(qa, withRising = true) {
 }
 // Headline price on a card: base pay, else the product's value, else "Bonus only"
 const headlinePay = q => q.pay.base ? money(q.pay.base) : q.loot && q.loot.value ? `${money(q.loot.value)} in product` : "Bonus only";
-const tierBadge = (t, size = "") => `<span class="tier ${size}" style="--tc:${TIER_COLORS[t]}" title="Tier ${t} quest" aria-label="Tier ${t}">${t}</span>`;
+const tierBadge = (t, size = "") => `<span class="tier ${size}" style="--tc:${TIER_COLORS[t]}" title="Tier ${t} quest"><span class="sr-only">Tier </span>${t}</span>`; // a plain <span> can't carry aria-label, so screen readers get hidden text instead
 const info = key => `<span class="info-wrap"><button type="button" class="info-btn" data-info aria-expanded="false" aria-label="${esc(INFO_LABEL[key] || "What does this mean?")}">i</button><span class="info-pop" role="note" hidden>${esc(INFO[key])}</span></span>`;
 
 function toast(msg) {
