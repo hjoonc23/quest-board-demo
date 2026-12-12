@@ -472,7 +472,7 @@ const dashNote = `<p class="notice-soft dash-note small"><b>Proposed reports, sa
    address (?tab=...), so it survives a filter change and can be bookmarked. Printing shows them all. */
 function dashTabs(params, items) {
   const active = items.some(t => t.key === params.get("tab")) ? params.get("tab") : items[0].key;
-  const nav = `<div class="dash-tabs" role="tablist" aria-label="Reports">${items.map(t => `<button type="button" role="tab" id="tab-${t.key}" aria-controls="panel-${t.key}" aria-selected="${t.key === active}" tabindex="${t.key === active ? 0 : -1}" data-dash-tab="${t.key}" data-filters="${t.filters ? 1 : 0}">${t.label}</button>`).join("")}</div>`;
+  const nav = `<div class="dash-tabs-mark" aria-hidden="true"></div><div class="dash-tabs" role="tablist" aria-label="Reports">${items.map(t => `<button type="button" role="tab" id="tab-${t.key}" aria-controls="panel-${t.key}" aria-selected="${t.key === active}" tabindex="${t.key === active ? 0 : -1}" data-dash-tab="${t.key}" data-filters="${t.filters ? 1 : 0}">${t.label}</button>`).join("")}</div>`;
   const panel = key => `class="dash-section" role="tabpanel" id="panel-${key}" aria-labelledby="tab-${key}" tabindex="0"${key === active ? "" : " hidden"}`;
   return { nav, panel, filtersOn: items.find(t => t.key === active).filters };
 }
@@ -777,6 +777,26 @@ document.addEventListener("click", e => {
   }
 });
 
+/* The tab bar sticks under the top bar. It slides away while you scroll down to read,
+   and slides back in when you scroll up, like the floating buttons. It stays while a tab
+   has keyboard focus, and never hides before it reaches the top. */
+const tabsTop = () => (document.querySelector(".topbar")?.getBoundingClientRect().height || 0) + 8;
+let tabsLastY = window.scrollY;
+function placeTabs() {
+  const bar = document.querySelector(".dash-tabs"), mark = document.querySelector(".dash-tabs-mark");
+  if (!bar || !mark) return;
+  const top = tabsTop(), y = window.scrollY;
+  bar.style.top = top + "px";
+  const stuck = mark.getBoundingClientRect().top < top;
+  bar.classList.toggle("stuck", stuck);
+  if (!stuck || bar.contains(document.activeElement)) bar.classList.remove("away");
+  else if (Math.abs(y - tabsLastY) > 4) bar.classList.toggle("away", y > tabsLastY);
+  if (Math.abs(y - tabsLastY) > 4 || !stuck) tabsLastY = y;
+}
+window.addEventListener("scroll", placeTabs, { passive: true });
+window.addEventListener("resize", placeTabs);
+document.addEventListener("focusin", e => { if (e.target.closest && e.target.closest(".dash-tabs")) e.target.closest(".dash-tabs").classList.remove("away"); });
+
 /* Switching tabs shows one panel and hides the rest, without redrawing the page. */
 function showTab(btn, focus) {
   const list = btn.closest("[role=tablist]");
@@ -786,6 +806,9 @@ function showTab(btn, focus) {
     document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
   });
   document.querySelector(".dash-filters")?.classList.toggle("snap", btn.dataset.filters !== "1");
+  // If the bar is riding along further down the page, jump back to the top of the new report.
+  const mark = document.querySelector(".dash-tabs-mark");
+  if (mark && mark.getBoundingClientRect().top < 0) window.scrollTo(0, mark.getBoundingClientRect().top + window.scrollY - tabsTop());
   const p = new URLSearchParams(location.hash.split("?")[1] || "");
   p.set("tab", btn.dataset.dashTab);
   history.replaceState(null, "", "#/dashboard?" + p.toString());
