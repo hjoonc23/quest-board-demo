@@ -8,7 +8,7 @@ The name GuildPost is likely but still needs a trademark check.
 
 ## What's new in v0.07.4
 - **"B Tier", not "Tier B".** The letter comes first for every tier (D, C, B, A, S, S+): badges, filters, rank pages, quest checks and reports (screen readers hear "B Tier").
-- **"Clearance" replaces "home tier".** Each rank is cleared for one tier (Recruit D, Novice C, Journeyman B, Captain A, Elite S), shown as "Clearance: B Tier" on profiles, the Creators list, the menu and the Guide. The Guide's rules and the info buttons use the same word.
+- **Quest clearance replaces "home tier".** Each rank has a quest clearance, the tier it's cleared for (Recruit D, Novice C, Journeyman B, Captain A, Elite S). Screens show it as "Clearance: B Tier" (profiles, the Creators list, the menu); the Guide and the info buttons use the full name, "quest clearance".
 - **Menu, reordered:** Home, Quest Board, Creators, Favorites, Plan a quest (merchants), Reports, Display. Every item has an icon now. Guide moved out of the menu; it's in the footer.
 - **Settings, reordered:** Account, Sign-in & security, Billing & plan (Payouts & tax for creators), Notifications, Display, Privacy & data.
 - **Dashboard settings live in Settings > Display.** Choose and order your dashboard cards there, next to the theme and button corners. The Dashboard's Customize button opens that section.

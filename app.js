@@ -1166,12 +1166,12 @@ function pageGuide() {
     <div class="card" id="xp">
       <h2>How ranks, tiers and XP work</h2>
       <div class="rank-table">
-        ${RANKS.map(r => `<div class="rank-row">${rankEmblem(r.id, 40)}<div><b>${r.name}</b> · Clearance: ${r.tier} Tier<p class="small">${esc(r.desc)}</p>
+        ${RANKS.map(r => `<div class="rank-row">${rankEmblem(r.id, 40)}<div><b>${r.name}</b> · Quest clearance: ${r.tier} Tier<p class="small">${esc(r.desc)}</p>
           <p class="small muted">${r.quests ? `Needs ${r.quests} quests, ${r.xp.toLocaleString()} XP, satisfaction ${r.sat}+, on time ${r.onTime}%+, and ${r.below.n}+ ${r.below.tier} Tier quests.` : "Everyone starts here, unless placed higher."}</p></div></div>`).join("")}
       </div>
       <h3>Which quests you can take</h3>
       <ul>
-        <li><b>Your clearance:</b> always open. Each rank is cleared for one tier: Recruit D, Novice C, Journeyman B, Captain A, Elite S.</li>
+        <li><b>Your quest clearance:</b> always open. Each rank has one: Recruit D Tier, Novice C Tier, Journeyman B Tier, Captain A Tier, Elite S Tier. Elsewhere in GuildPost it's shown as "Clearance".</li>
         <li><b>One tier below (step down):</b> after a 48-hour head start for creators cleared for that tier, for up to 1 in 3 slots, half XP, and at most 2 at a time.</li>
         <li><b>One tier above (stretch):</b> only on quests open to rising talent, once you're 75% of the way to your next rank. 1.5× XP, one at a time.</li>
         <li><b>S+:</b> invite-only for Elites.</li>
@@ -1188,7 +1188,7 @@ function pageGuide() {
       <p class="small">Tier XP is the tier's example minimum pay ÷ 5. It's tied to the tier, not to what a business actually pays, so inflating a quest's pay can't buy anyone XP.</p>
 
       <h3>How XP lines up with the rank gates</h3>
-      <p>"Par" means 4★, on time, at your clearance. The XP thresholds are set so a creator at par meets the XP gate on the same quest as the quest-count gate:</p>
+      <p>"Par" means 4★, on time, at your quest clearance. The XP thresholds are set so a creator at par meets the XP gate on the same quest as the quest-count gate:</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="XP and rank gates table (scrolls sideways)"><table class="xp-table">
         <thead><tr><th scope="col">Rank</th><th scope="col">Quests</th><th scope="col">XP at par</th><th scope="col">Satisfaction</th><th scope="col">On time</th><th scope="col">At tier below</th></tr></thead>
         <tbody>
@@ -1314,7 +1314,7 @@ function bindXpCalc() {
       const weeks = n / pace;
       rows.push(`<tr><td>${r.name}</td><td>${n}</td><td>${binding}</td><td>${weeks < 104 ? Math.round(weeks / 4.35) + " months" : (weeks / 52).toFixed(1) + " years"}</td></tr>`);
     }
-    $("#xpOut").innerHTML = `<p class="small">Per quest at your clearance: rating factor ${rf.toFixed(2)} × delivery ${tf.toFixed(2)} × access ${af.toFixed(2)}. Satisfaction ${satScore}, on time ${onTime}%.</p>
+    $("#xpOut").innerHTML = `<p class="small">At your quest clearance, each quest earns: rating factor ${rf.toFixed(2)} × delivery ${tf.toFixed(2)} × access ${af.toFixed(2)}. Satisfaction ${satScore}, on time ${onTime}%.</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Your pace table (scrolls sideways)"><table class="xp-table"><thead><tr><th scope="col">Rank</th><th scope="col">Total quests</th><th scope="col">Gate that decides</th><th scope="col">Time at your pace</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
   };
   f.addEventListener("input", run);

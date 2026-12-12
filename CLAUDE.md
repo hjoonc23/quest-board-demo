@@ -94,8 +94,9 @@ Plain HTML/CSS/JS, no build, no package.json. Hash routing (`#/board`, `#/quest/
     businesses only for now.
   - **Tier wording** (Joon, 2026-12-13): the letter comes first for every tier, "B Tier", "S Tier", everywhere.
     Hyphenating it before a noun ("A-Tier quests") was suggested by Claude; not yet decided.
-  - **Clearance** (Joon, 2026-12-13): replaces "home tier". Each rank is cleared for one tier
-    (Recruit D ... Elite S), shown as "Clearance: B Tier". Internal code still calls it `home`.
+  - **Quest clearance** (Joon, 2026-12-13): replaces "home tier". Each rank has a quest clearance, the
+    tier it's cleared for (Recruit D ... Elite S). In practice (screen labels) it's "Clearance: B Tier"; docs,
+    descriptions, info text and the Guide name it "quest clearance". Internal code still calls it `home`.
   - **Menu order** (Joon, 2026-12-13): Home, Quest Board, Creators, Favorites, Plan a quest (merchants),
     Reports, Display; an icon on every item. Guide is in the footer only (Claude suggested not putting it in
     Settings, since it's reference reading, not a setting; not confirmed by Joon).

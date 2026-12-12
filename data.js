@@ -4,7 +4,7 @@
    ============================================================ */
 
 /* ---------- Ranks (adventurers) ----------
-   Each rank is cleared for one quest tier (its "clearance"). Gates must ALL be met to rank up.
+   Each rank has a quest clearance: the one quest tier it is cleared for (shown as "Clearance" in the app). Gates must ALL be met to rank up.
    Numbers are first guesses, to tune with real data. */
 const RANKS = [
   { id: "recruit", name: "Recruit", tier: "D", xp: 0, quests: 0, sat: 0, onTime: 0, below: null,
@@ -22,7 +22,7 @@ const RANKS = [
 /* ---------- Quest tiers ---------- */
 const TIERS = ["D", "C", "B", "A", "S", "S+"];
 const TIER_COLORS = { D: "#7a6f74", C: "#3F6B55", B: "#2f5d7a", A: "#5B1A36", S: "#8A6516", "S+": "#221B1F" };
-/* XP per quest at par (4 stars, on time, at the rank's clearance) = example pay floor / 5.
+/* XP per quest at par (4 stars, on time, at the rank's quest clearance) = example pay floor / 5.
    Rank XP thresholds are set so a creator at par reaches the XP gate on exactly the
    same quest as the quest-count gate: 25×10 = 250; +25×30 = 1,000; +50×60 = 4,000; +200×150 = 34,000. */
 const TIER_XP = { D: 10, C: 30, B: 60, A: 150, S: 400, "S+": 800 };
@@ -64,7 +64,7 @@ const LIVE_OPTIONS = { 30: "30 days", 90: "90 days", 180: "6 months", 365: "12 m
 
 /* ---------- Plain-language explanations for the ⓘ buttons ---------- */
 const INFO = {
-  tier: "A quest's tier (D, C, B, A, S) sets which creators can take it. Each rank is cleared for one tier: Recruit D, Novice C, Journeyman B, Captain A, Elite S. Creators one rank above can also take it after a 48-hour head start for creators cleared for that tier, for up to 1 in 3 slots. We suggest a tier from effort, reach, rights, risk and pay; you can change it.",
+  tier: "A quest's tier (D, C, B, A, S) sets which creators can take it. Each rank has a quest clearance, the tier it's cleared for: Recruit D, Novice C, Journeyman B, Captain A, Elite S. Creators one rank above can also take it after a 48-hour head start for creators cleared for that tier, for up to 1 in 3 slots. We suggest a tier from effort, reach, rights, risk and pay; you can change it.",
   rising: "Lets strong creators one rank below this tier apply. They must meet every audience requirement and be at least 75% of the way to their next rank. You'll see a “Stretch applicant” label.",
   engagement: "How actively a creator's audience likes, comments and shares, compared with accounts of a similar size on the same platform. The 50th percentile is average; higher is better. It filters out bought followers without punishing small accounts.",
   revisions: "How many times you can ask for changes to a draft before approving. Each request must point to an item on your approval checklist.",
